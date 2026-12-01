@@ -255,7 +255,11 @@ def test_ai_summaries_endpoint_lists_days_and_null_when_ungenerated(tmp_path):
 
     dates = [it["date"] for it in body["items"]]
     assert dates == sorted(dates, reverse=True)
-    assert dates[0] == dt.date.today().isoformat()
+    # 业务日按 Asia/Shanghai 计算；runner 在 UTC，16:00Z 之后两边会差一天。
+    from zoneinfo import ZoneInfo
+
+    beijing_today = dt.datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
+    assert dates[0] == beijing_today
 
 
 # ---------------------------------------------------------------- 503 重试

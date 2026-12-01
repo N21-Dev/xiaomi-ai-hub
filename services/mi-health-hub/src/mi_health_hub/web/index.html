@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#172f2c" media="(max-width: 1100px)">
-<meta name="theme-color" content="#f5f6f2">
+<meta name="theme-color" content="#0e1014">
+<meta name="theme-color" content="#0e1014">
 <title>健康数据看板 · mi-health-hub</title>
 <style>
   :root {
-    color-scheme:light;
-    --bg:#f5f6f2; --bg-soft:#f8f9f6; --nav-bg:#172f2c; --panel:#fff; --panel-2:#eef2ed;
-    --line:#dce3dc; --line-soft:#e5e9e2;
-    --fg:#213b35; --fg-dim:#52665e; --muted:#627168;
-    --accent:#18786b; --accent-2:#18786b; --accent-soft:#e8f2ec;
-    --good:#257851; --warn:#875a17; --bad:#a54540;
-    --cal:#b88a50; --steps:#278474; --vig:#b76e79; --sleep:#3a4cc0; --hr:#b76e79; --act:#65937b;
+    /* 炭黑分层，与中枢面板同一套语义色 */
+    color-scheme:dark;
+    --bg:#0e1014; --bg-soft:#151821; --nav-bg:#0b0d11; --panel:#151821; --panel-2:#1d212b;
+    --line:#2e3440; --line-soft:#252a34;
+    --fg:#e7eaf0; --fg-dim:#a3abba; --muted:#6e7789;
+    --accent:#4fc3f7; --accent-2:#4fc3f7; --accent-soft:#16222c;
+    --good:#3dd68c; --warn:#f2b84b; --bad:#f2616d;
+    --cal:#f2b84b; --steps:#3dd68c; --vig:#f2826d; --sleep:#7f9cff; --hr:#f2826d; --act:#7ad3b0;
     --r-sm:8px; --r-md:12px; --r-lg:16px;
     --shadow-1:0 3px 12px rgba(32,55,44,.025);
     --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -348,8 +349,8 @@
   nav.tabs { display:flex; flex-direction:column; gap:6px; margin:0; }
   nav.tabs a { position:relative; display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:9px; font-size:13px; color:#b2c5bb; border:1px solid transparent; transition:background .16s,color .16s; white-space:nowrap; }
   nav.tabs a:hover { background:#25433b; color:#fff; }
-  nav.tabs a.on { color:#203d35; background:#dce9c2; border-color:#dce9c2; font-weight:600; }
-  nav.tabs a.on::after { content:""; margin-left:auto; width:5px; height:5px; border-radius:50%; background:#203d35; }
+  nav.tabs a.on { color:var(--fg); background:#1d212b; border-color:#2e3440; font-weight:600; box-shadow:inset 2px 0 0 var(--accent); }
+  nav.tabs a.on::after { content:""; margin-left:auto; width:5px; height:5px; border-radius:50%; background:var(--accent); }
   nav.tabs a[data-page=settings] { margin-top:25px; }
   .sidebar-foot { margin-top:auto; padding:28px 13px 0; }
   .sidebar-foot .sidebar-line { width:26px; height:1px; background:#647d69; margin-bottom:18px; }
@@ -366,7 +367,7 @@
   .date-control button { border:0; min-height:30px; padding:4px 9px; border-radius:5px; }
   .date-control button .icon { width:14px; height:14px; vertical-align:middle; }
   #btn-today { font-family:var(--font); font-size:12px; min-width:98px; }
-  #btn-account { display:flex; gap:7px; align-items:center; background:white; }
+  #btn-account { display:flex; gap:7px; align-items:center; background:var(--panel-2); border-color:var(--line); color:var(--fg-dim); }
   #btn-account .icon { width:15px; height:15px; }
   #btn-sync { min-width:96px; }
   main { margin-left:232px; padding:35px 36px 64px; max-width:1920px; }
@@ -398,7 +399,7 @@
   .charts .panel-title { flex-direction:column; gap:3px; }
   .chart-box.tall { height:230px; }
   .page > .grid.charts,.page > .panel[style*="margin-top"] { margin-top:20px!important; }
-  .empty { padding:32px 16px; color:var(--muted); background:#f8faf6; border-radius:9px; font-size:12px; }
+  .empty { padding:32px 16px; color:var(--muted); background:var(--panel-2); border-radius:9px; font-size:12px; }
   .empty.chart-empty { position:absolute; inset:0; display:grid; place-items:center; background:transparent; }
   .banner,.access-lan-note { border-width:1px; padding:13px 16px; line-height:1.8; font-size:12px; }
   .wk-toolbar,.access-filters { background:#fff; border:1px solid var(--line-soft); padding:16px; border-radius:12px; margin-bottom:22px; }
@@ -558,7 +559,7 @@
   .sleep-stage-times i { width:7px; height:7px; border-radius:50%; flex:none; }
 
   .sleep-stage-track { position:relative; height:36px; border-radius:9px;
-    background:#eef1f8; overflow:hidden; cursor:crosshair; }
+    background:#262b37; overflow:hidden; cursor:crosshair; }
   .sleep-seg { position:absolute; top:0; bottom:0; display:block; transition:filter .1s; }
   .sleep-seg.is-hot { filter:brightness(.84) saturate(1.2); }
   .sleep-cursor { position:absolute; top:0; bottom:0; width:1px; background:#213e34;
@@ -575,7 +576,7 @@
     align-items:center; gap:10px; font-size:12px; }
   .sleep-stage-row .k { display:inline-flex; align-items:center; gap:6px; color:var(--fg-dim); }
   .sleep-stage-row .k i { width:9px; height:9px; border-radius:3px; flex:none; }
-  .sleep-stage-row .bar { height:8px; border-radius:5px; background:#eef1f8; overflow:hidden; }
+  .sleep-stage-row .bar { height:8px; border-radius:5px; background:#262b37; overflow:hidden; }
   .sleep-stage-row .bar b { display:block; height:100%; border-radius:5px; }
   .sleep-stage-row .pct { text-align:right; font-family:var(--font-mono); font-weight:600; }
   .sleep-stage-row .min { text-align:right; font-family:var(--font-mono); color:var(--muted);
@@ -595,6 +596,140 @@
   .sleep-night:hover { border-color:var(--accent); color:var(--accent); }
   .sleep-night.is-active { background:var(--accent); border-color:var(--accent);
     color:#fff; }
+  /* ---------------------------------------------------------------- 睡眠详情 */
+
+  .sl-hero {
+    display:grid; grid-template-columns:minmax(0,1fr) 132px; gap:20px; align-items:center;
+    padding:20px; border-radius:16px; background:var(--panel);
+    border:1px solid var(--line-soft); margin-bottom:14px;
+  }
+  .sl-hero-copy { min-width:0; }
+  .sl-hero-title { font-size:22px; font-weight:650; letter-spacing:-.3px; margin:0 0 4px; }
+  .sl-hero-sub { color:var(--muted); font-size:12.5px; margin:0 0 14px; }
+  .sl-hero-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 10px; }
+  .sl-hero-cell { display:grid; gap:2px; min-width:0; }
+  .sl-hero-cell b { font:600 20px/1.2 var(--font-mono); letter-spacing:-.5px; }
+  .sl-hero-cell b .u { font:500 11px var(--font); color:var(--muted); margin-left:2px; }
+  .sl-hero-cell span { color:var(--muted); font-size:10.5px; }
+  .sl-ring { position:relative; width:132px; height:132px; justify-self:end; }
+  .sl-ring svg { transform:rotate(-90deg); }
+  .sl-ring-track { stroke:#e6ebe4; }
+  .sl-ring-val { stroke:url(#slRingGrad); stroke-linecap:round; transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1); }
+  .sl-ring-num {
+    position:absolute; inset:0; display:grid; place-content:center; text-align:center;
+  }
+  .sl-ring-num b { font:650 34px/1 var(--font-mono); letter-spacing:-1.5px; }
+  .sl-ring-num span { color:var(--muted); font-size:10px; }
+
+  .sl-card {
+    background:var(--panel); border:1px solid var(--line-soft); border-radius:16px;
+    padding:18px 20px; margin-bottom:14px;
+  }
+  .sl-card-head { display:flex; align-items:center; gap:9px; margin-bottom:14px; }
+  .sl-card-head .ic {
+    width:28px; height:28px; border-radius:9px; flex:none; display:grid; place-items:center;
+    background:#eef1fb; color:#3a4cc0; font-size:14px;
+  }
+  .sl-card-head h3 { margin:0; font-size:15px; font-weight:620; }
+  .sl-card-head .aside { margin-left:auto; color:var(--muted); font-size:11px; }
+
+  /* 阶段占比条 */
+  .sl-bands { display:grid; gap:22px; }
+  .sl-band-top { display:flex; align-items:baseline; gap:8px; margin-bottom:8px; }
+  .sl-band-name { font-size:15px; font-weight:600; }
+  .sl-band-pct { font:600 19px/1 var(--font-mono); letter-spacing:-.6px; }
+  .sl-band-tag {
+    padding:1px 6px; border-radius:5px; font-size:10px; font-weight:600;
+  }
+  .sl-band-tag.high { background:#fdeee6; color:#a8452a; }
+  .sl-band-tag.low  { background:#e8f0fb; color:#2c5c9c; }
+  .sl-band-tag.ok   { background:#e7f4ec; color:#257851; }
+  .sl-band-right { margin-left:auto; font:600 14px var(--font-mono); color:var(--fg-dim); }
+  .sl-band-track {
+    position:relative; height:15px; border-radius:8px; background:#eef1f5; overflow:visible;
+  }
+  .sl-band-fill { position:absolute; inset:0 auto 0 0; border-radius:8px; transition:width .6s cubic-bezier(.22,1,.36,1); }
+  .sl-band-zone {
+    position:absolute; top:-5px; bottom:-5px; border-radius:3px;
+    border:1.5px dashed rgba(58,76,192,.75); background:rgba(58,76,192,.10);
+  }
+  .sl-band-ref { margin-top:7px; color:var(--muted); font-size:10.5px; }
+
+  /* 效率块 */
+  .sl-eff { display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap; }
+  .sl-eff-val { font:650 44px/1 var(--font-mono); letter-spacing:-2px; }
+  .sl-eff-val .pc { font-size:24px; }
+  .sl-eff-note { color:var(--muted); font-size:11.5px; padding-bottom:6px; }
+  .sl-eff-bar { flex:1; min-width:180px; height:8px; border-radius:5px; background:#eef1f5; position:relative; margin-bottom:10px; }
+  .sl-eff-band { position:absolute; top:0; bottom:0; border-radius:5px; background:rgba(37,120,81,.16); }
+  .sl-eff-dot { position:absolute; top:-3px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#257851; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.18); }
+
+  /* 深夜时间轴（含唤醒点） */
+  .sl-night { margin-top:6px; }
+  .sl-night-times { display:flex; justify-content:space-between; color:var(--muted); font-size:10.5px; font-family:var(--font-mono); margin-bottom:6px; }
+  .sl-night-track { position:relative; height:26px; border-radius:7px; background:#eef1f5; overflow:hidden; }
+  .sl-night-seg { position:absolute; top:0; bottom:0; }
+  .sl-night-wake { position:absolute; top:3px; bottom:3px; width:2px; background:#f0a020; border-radius:1px; }
+
+  /* 时长为底的三指标 */
+  .sl-hour-grid {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:18px;
+    padding-top:16px; border-top:1px solid var(--line-soft);
+  }
+  .sl-hour-cell { text-align:center; display:grid; gap:3px; }
+  .sl-hour-cell b { font:600 22px/1.2 var(--font-mono); letter-spacing:-.7px; }
+  .sl-hour-cell b .u { font:500 11px var(--font); color:var(--muted); margin:0 1px; }
+  .sl-hour-cell span { color:var(--muted); font-size:10.5px; }
+
+  /* 规律性 */
+  .sl-reg-top { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+  .sl-reg-cell { display:grid; gap:3px; }
+  .sl-reg-cell b { font:600 24px/1.2 var(--font-mono); letter-spacing:-.8px; }
+  .sl-reg-cell span { color:var(--muted); font-size:10.5px; }
+  .sl-reg-chart { position:relative; height:120px; }
+  .sl-reg-chart canvas { width:100% !important; height:120px !important; }
+
+  /* 生命体征 */
+  .sl-vitals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .sl-vital { display:grid; gap:3px; }
+  .sl-vital b { font:600 22px/1.2 var(--font-mono); letter-spacing:-.6px; display:flex; align-items:center; gap:7px; }
+  .sl-vital span { color:var(--muted); font-size:10.5px; }
+  .sl-vital-tag { padding:1px 6px; border-radius:5px; font:600 10px/1.6 var(--font); }
+  .sl-vital-tag.ok { background:#e7f4ec; color:#257851; }
+  .sl-vital-tag.bad { background:#fbeaea; color:#a54540; }
+
+  /* 解读与建议 */
+  .sl-summary {
+    padding:16px 18px; border-radius:12px; background:#f2f4fd; color:#26325f;
+    font-size:13.5px; line-height:1.85; margin-bottom:16px;
+  }
+  .sl-summary .lead { display:flex; align-items:center; gap:8px; font-weight:650; margin-bottom:8px; color:#1e2a55; }
+  .sl-item { padding:14px 0; border-top:1px solid var(--line-soft); }
+  .sl-item:first-of-type { border-top:0; }
+  .sl-item h4 { margin:0 0 7px; font-size:14.5px; font-weight:600; display:flex; align-items:center; gap:7px; }
+  .sl-item h4 .dot { width:7px; height:7px; border-radius:50%; flex:none; }
+  .sl-item h4 .dot.warn { background:#d3702f; }
+  .sl-item h4 .dot.note { background:#8a9a90; }
+  .sl-item p { margin:0 0 10px; color:var(--fg-dim); font-size:12.5px; line-height:1.85; }
+  .sl-advice {
+    display:flex; gap:10px; padding:12px 14px; border-radius:11px;
+    background:#eef1fb; color:#2f3a6b; font-size:12.5px; line-height:1.8;
+  }
+  .sl-advice .ic { flex:none; width:22px; height:22px; border-radius:6px; background:#dfe4fa; display:grid; place-items:center; font-size:11px; }
+  .sl-ai {
+    margin-top:14px; padding:14px 16px; border-radius:12px;
+    background:#f8f6f1; border:1px solid #ece5d8; font-size:12.5px; line-height:1.85; color:#4a4234;
+  }
+  .sl-ai .hd { display:flex; align-items:center; gap:8px; margin-bottom:7px; color:#7a6a4d; font-weight:600; font-size:12px; }
+  .sl-ai button { margin-left:auto; }
+
+  @media (max-width:640px) {
+    .sl-hero { grid-template-columns:1fr; justify-items:center; text-align:center; }
+    .sl-hero-grid { grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+    .sl-ring { justify-self:center; }
+    .sl-vitals, .sl-hour-grid { grid-template-columns:1fr 1fr; }
+    .sl-reg-top { grid-template-columns:1fr; }
+  }
   .sleep-tip .t-range { margin-top:5px; color:#bcd2c6; font-family:var(--font-mono); font-size:11px; }
   .sleep-tip .t-dur { margin-top:2px; font-family:var(--font-mono); }
   @media (max-width:620px) {
@@ -610,6 +745,57 @@
   #health-access-dialog p { color:var(--muted); font-size:13px; }
   #health-access-dialog label { display:block; margin-bottom:8px; }
   #health-access-key { display:block; width:100%; min-height:44px; padding:10px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+
+  /* ---------------------------------------------------------------- 深色覆盖
+     组件大多走 CSS 变量，上面替换 :root 已解决大半；这里处理写死浅色的个别规则。 */
+  .date-control { background:var(--panel); }
+  .wk-toolbar, .access-filters { background:var(--panel); }
+  .drawer-head { background:var(--panel); }
+  .account-modal { background:var(--panel); box-shadow:0 22px 70px rgba(0,0,0,.55); }
+  .account-qr img { background:#fff; }
+  .page-head .range { background:var(--panel-2); }
+  .chat-input-row textarea { background:var(--panel-2); color:var(--fg); }
+  .quick button { background:var(--panel-2); color:var(--fg-dim); }
+  .set-field input[type=text], .set-field input[type=password], .set-field input[type=number],
+  .set-field select, .set-field textarea { background:var(--panel-2); color:var(--fg); }
+  .access-filter input, .access-filter select { background:var(--panel-2); color:var(--fg); }
+  .wk-row:hover { background:var(--panel-2); border-color:var(--line); }
+  .access-table tbody tr:hover { background:var(--panel-2); }
+  .chat-msg { background:var(--panel-2); color:var(--fg); }
+  .access-table th { background:var(--panel-2); color:var(--fg-dim); }
+  button.ghost { background:var(--panel-2); border-color:var(--line); color:var(--fg-dim); }
+  button.ghost:hover:not(:disabled) { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+  nav.tabs a.on { color:var(--fg); background:#1d212b; }
+  nav.tabs a:hover { background:var(--panel-2); color:var(--fg); }
+  button.primary { color:#06121a; }
+  button.primary:hover:not(:disabled) { background:#7ad4fa; border-color:#7ad4fa; color:#06121a; }
+  .skip-link { color:#06121a; }
+  .switch input:checked + .switch-track::after { background:#e7eaf0; }
+
+  /* 睡眠面板 */
+  .sl-band-track { background:var(--panel-3, #262b37); }
+  .sl-night-track { background:#262b37; }
+  .sl-eff-bar { background:#262b37; }
+  .sleep-stage-track { background:#262b37; }
+  .sleep-stage-row .bar { background:#262b37; }
+  .sl-band-fill { }
+  .sl-ring-track { stroke:#262b37; }
+  .sl-eff-dot { border-color:var(--panel); }
+  .sl-card-head .ic { background:#16222c; color:var(--accent); }
+  .sl-summary { background:#16222c; color:#c7d6e3; }
+  .sl-summary .lead { color:var(--accent); }
+  .sl-advice { background:#16222c; color:#b9c9d8; }
+  .sl-advice .ic { background:#1d2f3b; color:var(--accent); }
+  .sl-ai { background:#1b1a15; border-color:#3a3529; color:#c9c2b0; }
+  .sl-ai .hd { color:var(--warn); }
+  .sl-band-tag.ok, .sl-vital-tag.ok { background:#12221b; color:var(--good); }
+  .sl-band-tag.high { background:#231a12; color:var(--warn); }
+  .sl-band-tag.low { background:#12202b; color:var(--accent); }
+  .sl-vital-tag.bad { background:#231418; color:var(--bad); }
+  .sl-band-zone { border-color:rgba(127,156,255,.5); background:rgba(127,156,255,.08); }
+  .sl-item { border-color:var(--line-soft); }
+  .sl-item p { color:var(--fg-dim); }
+  .sl-eff-band { background:rgba(61,214,140,.14); }
 </style>
 </head>
 <body>
@@ -697,10 +883,7 @@
         <div class="chart-box tall"><canvas id="c-daily-rhr"></canvas></div>
       </div>
     </div>
-    <div class="panel" style="margin-top:14px">
-      <h3 class="panel-title">睡眠完整记录 <span class="unit">长睡眠与短睡眠分开统计 · 无数据词条也保留标记</span></h3>
-      <div id="daily-sleep-detail"><div class="empty">加载中…</div></div>
-    </div>
+    <div id="daily-sleep-detail" style="margin-top:14px"><div class="empty">加载中…</div></div>
     <div class="panel" style="margin-top:14px">
       <h3 class="panel-title">当日运动 <span class="unit" id="daily-wk-count"></span></h3>
       <div class="wk-list" id="daily-workouts"><div class="empty">加载中…</div></div>
@@ -1343,8 +1526,8 @@ function tagClass(status) {
 
 /* ---------------- 图表 ---------------- */
 if (window.Chart) {
-  Chart.defaults.color = "#627168";
-  Chart.defaults.borderColor = "#e9ede6";
+  Chart.defaults.color = "#8b94a6";
+  Chart.defaults.borderColor = "#262b37";
   Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue("--font");
   Chart.defaults.font.size = 11;
   // iOS Safari 在带 CSS 淡入的首屏中会让 Chart.js 动画停在起始帧，
@@ -1352,8 +1535,10 @@ if (window.Chart) {
   Chart.defaults.animation = false;
   Chart.defaults.plugins.legend.labels.boxWidth = 10;
   Chart.defaults.plugins.legend.labels.boxHeight = 10;
-  Chart.defaults.plugins.tooltip.backgroundColor = "#213e34";
-  Chart.defaults.plugins.tooltip.borderColor = "#213e34";
+  Chart.defaults.plugins.tooltip.backgroundColor = "#1d212b";
+  Chart.defaults.plugins.tooltip.borderColor = "#3a414f";
+  Chart.defaults.plugins.tooltip.titleColor = "#e7eaf0";
+  Chart.defaults.plugins.tooltip.bodyColor = "#a3abba";
   Chart.defaults.plugins.tooltip.borderWidth = 1;
   Chart.defaults.plugins.tooltip.padding = 10;
 }
@@ -1386,7 +1571,7 @@ function lineOpts(unit, { showLegend = false } = {}) {
     },
     scales: {
       x: { grid: { display: false }, ticks: { maxTicksLimit: 12, autoSkip: true } },
-      y: { grid: { color: "#edf0e9" }, border: { display: false }, ticks: { maxTicksLimit: 5 } },
+      y: { grid: { color: "#262b37" }, border: { display: false }, ticks: { maxTicksLimit: 5 } },
     },
   };
 }
@@ -1401,7 +1586,7 @@ function barOpts(unit, { stacked = false, showLegend = false } = {}) {
     },
     scales: {
       x: { stacked, grid: { display: false }, ticks: { maxTicksLimit: 14, autoSkip: true } },
-      y: { stacked, grid: { color: "#edf0e9" }, border: { display: false }, ticks: { maxTicksLimit: 5 } },
+      y: { stacked, grid: { color: "#262b37" }, border: { display: false }, ticks: { maxTicksLimit: 5 } },
     },
   };
 }
@@ -1670,6 +1855,310 @@ document.addEventListener("pointerleave", clearSleepHover);
 window.addEventListener("scroll", clearSleepHover, true);
 window.addEventListener("blur", clearSleepHover);
 
+// ---------------------------------------------------------------- 睡眠详情渲染
+// 参考小米运动健康的口径：评分环 + 阶段占比条（带参考区间）+ 效率 + 时间轴 +
+// 时长三指标 + 入睡规律性 + 生命体征 + 规则引擎解读。
+
+const SL_STAGE = {
+  deep:  { label: "深睡",     color: "#3a4cc0" },
+  light: { label: "浅睡",     color: "#6f8ef0" },
+  rem:   { label: "快速眼动", color: "#4aa3e0" },
+  awake: { label: "清醒",     color: "#f0a020" },
+};
+const SL_ORDER = ["deep", "light", "rem", "awake"];
+
+function slPct(v) { return v == null ? null : Number(v); }
+function slMin(m) {
+  if (m == null) return "—";
+  const n = Math.round(Number(m));
+  return n < 60 ? `${n}` : `${Math.floor(n / 60)}`;
+}
+function slMinUnit(m) {
+  if (m == null) return "";
+  const n = Math.round(Number(m));
+  return n < 60 ? "分钟" : (n % 60 ? `时${n % 60}分` : "小时");
+}
+function slHM(m) {
+  if (m == null) return "—";
+  const n = Math.max(0, Math.round(Number(m)));
+  return n < 60 ? `${n} 分钟` : (n % 60 ? `${Math.floor(n / 60)} 小时 ${n % 60} 分` : `${Math.floor(n / 60)} 小时`);
+}
+function slClock(ts) {
+  if (ts == null) return "—";
+  const d = new Date((Number(ts) + CN_OFFSET) * 1000);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+// 环形评分：半径 56，周长 2πr。
+function slRing(score) {
+  const r = 56, c = 2 * Math.PI * r;
+  const val = Math.max(0, Math.min(100, Number(score) || 0));
+  const off = c * (1 - val / 100);
+  return `<div class="sl-ring">
+    <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+      <defs><linearGradient id="slRingGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#7fa6f5"/><stop offset="100%" stop-color="#3a4cc0"/>
+      </linearGradient></defs>
+      <circle class="sl-ring-track" cx="66" cy="66" r="${r}" fill="none" stroke-width="11"/>
+      <circle class="sl-ring-val" cx="66" cy="66" r="${r}" fill="none" stroke-width="11"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>
+    </svg>
+    <div class="sl-ring-num"><b>${score == null ? "—" : Math.round(score)}</b><span>睡眠评分</span></div>
+  </div>`;
+}
+
+function slBandRow(band, total) {
+  const pct = band.value == null ? 0 : Number(band.value);
+  const low = Number(band.low), high = Number(band.high);
+  const meta = SL_STAGE[band.key] || { label: band.label, color: "#8a9a90" };
+  const tag = band.verdict === "high" ? `<span class="sl-band-tag high">偏高</span>`
+    : band.verdict === "low" ? `<span class="sl-band-tag low">偏低</span>`
+    : band.verdict === "ok" ? `<span class="sl-band-tag ok">正常</span>` : "";
+  const minutes = total && band.value != null ? total * Number(band.value) / 100 : null;
+  return `<div class="sl-band">
+    <div class="sl-band-top">
+      <span class="sl-band-name">${meta.label}</span>
+      <span class="sl-band-pct">${band.value == null ? "—" : pct.toFixed(0) + "%"}</span>
+      ${tag}
+      <span class="sl-band-right">${minutes == null ? "—" : slHM(minutes)}</span>
+    </div>
+    <div class="sl-band-track">
+      <span class="sl-band-fill" style="width:${Math.min(100, pct)}%;background:${meta.color}"></span>
+      <span class="sl-band-zone" style="left:${low}%;width:${Math.max(1, high - low)}%"
+        title="参考区间 ${low}%–${high}%"></span>
+    </div>
+    <div class="sl-band-ref">参考：${low}% – ${high}%</div>
+  </div>`;
+}
+
+function slNightTimeline(session, stages) {
+  if (!stages || !stages.length) return "";
+  const segs = stages
+    .filter((s) => Number(s.end_ts) > Number(s.start_ts))
+    .sort((a, b) => Number(a.start_ts) - Number(b.start_ts));
+  if (!segs.length) return "";
+  const start = Number(segs[0].start_ts);
+  const end = Math.max(...segs.map((s) => Number(s.end_ts)));
+  const span = Math.max(1, end - start);
+  const bars = segs.map((s) => {
+    const meta = SL_STAGE[s.stage] || SL_STAGE.light;
+    const left = ((Number(s.start_ts) - start) / span) * 100;
+    const width = ((Number(s.end_ts) - Number(s.start_ts)) / span) * 100;
+    return `<span class="sl-night-seg" style="left:${left.toFixed(3)}%;width:${Math.max(0.15, width).toFixed(3)}%;background:${meta.color}"></span>`;
+  }).join("");
+  // 清醒段画成细线标记，和参考图的唤醒刻度对应。
+  const wakes = segs.filter((s) => s.stage === "awake").map((s) => {
+    const left = ((Number(s.start_ts) - start) / span) * 100;
+    return `<span class="sl-night-wake" style="left:${left.toFixed(3)}%"></span>`;
+  }).join("");
+  return `<div class="sl-night">
+    <div class="sl-night-times"><span>${slClock(start)} 入睡</span><span>${slClock(end)} 醒来</span></div>
+    <div class="sl-night-track">${bars}${wakes}</div>
+  </div>`;
+}
+
+function slHourGrid(session) {
+  const cells = [
+    { v: session.in_bed_min, u: "时", label: "卧床时长" },
+    { v: session.total_min, u: "时", label: "入睡时长" },
+    { v: session.awake_cnt, u: "次", label: "清醒次数" },
+  ];
+  return `<div class="sl-hour-grid">${cells.map((c) => {
+    if (c.label === "清醒次数") {
+      return `<div class="sl-hour-cell"><b>${c.v == null ? "—" : Number(c.v)}<span class="u">次</span></b><span>${c.label}</span></div>`;
+    }
+    const h = c.v == null ? "—" : Math.floor(Number(c.v) / 60);
+    const m = c.v == null ? null : Math.round(Number(c.v) % 60);
+    return `<div class="sl-hour-cell"><b>${h}<span class="u">时</span>${m ? m + '<span class="u">分</span>' : ""}</b><span>${c.label}</span></div>`;
+  }).join("")}</div>`;
+}
+
+function slVitals(session) {
+  const tag = (ok, txt) => `<span class="sl-vital-tag ${ok ? "ok" : "bad"}">${txt}</span>`;
+  const hr = session.avg_hr;
+  const spo2 = session.avg_spo2;
+  const br = session.avg_breath;
+  const hrOk = hr != null && Number(hr) >= 40 && Number(hr) <= 70;
+  const spo2Ok = spo2 != null && Number(spo2) >= 95;
+  const brOk = br != null && Number(br) >= 12 && Number(br) <= 20;
+  return `<div class="sl-vitals">
+    <div class="sl-vital"><b>${hr == null ? "—" : Number(hr)}<span style="font-size:11px">次/分</span>${hr == null ? "" : tag(hrOk, hrOk ? "正常" : "偏离")}</b><span>睡眠平均心率</span></div>
+    <div class="sl-vital"><b>${spo2 == null ? "—" : Number(spo2).toFixed(0) + "%"}${spo2 == null ? "" : tag(spo2Ok, spo2Ok ? "正常" : "偏低")}</b><span>睡眠平均血氧</span></div>
+    <div class="sl-vital"><b>${br == null ? "—" : Number(br).toFixed(0) + '<span style="font-size:11px">次/分</span>'}${br == null ? "" : tag(brOk, brOk ? "正常" : "偏离")}</b><span>睡眠平均呼吸率</span></div>
+  </div>`;
+}
+
+function slRegularityCard(reg) {
+  if (!reg || !reg.available) {
+    return `<section class="sl-card"><div class="sl-card-head"><span class="ic">◔</span><h3>入睡时间规律性</h3></div>
+      <div class="empty">近 7 天没有足够的睡眠记录来计算入睡规律性。</div></section>`;
+  }
+  const delta = reg.latest_delta_minutes;
+  const deltaTxt = delta == null ? "—" : (delta >= 0 ? `晚 ${Math.round(delta)} 分钟` : `早 ${Math.round(-delta)} 分钟`);
+  return `<section class="sl-card">
+    <div class="sl-card-head"><span class="ic">◔</span><h3>入睡时间规律性</h3>
+      <span class="aside">近 ${reg.days.length} 晚</span></div>
+    <div class="sl-reg-top">
+      <div class="sl-reg-cell"><b>${deltaTxt}</b><span>较平均入睡时间</span></div>
+      <div class="sl-reg-cell"><b>${reg.average_clock || "—"}</b><span>平均入睡时间</span></div>
+    </div>
+    <div class="sl-reg-chart"><canvas id="c-sleep-regularity"></canvas></div>
+  </section>`;
+}
+
+// 规律性折线：把入睡时刻画成连续曲线，纵轴是时钟。
+function drawRegularity(reg) {
+  const el = $("c-sleep-regularity");
+  if (!el || !reg || !reg.days || !reg.days.length) return;
+  const labels = reg.days.map((d) => d.date.slice(5).replace("-", "/"));
+  const values = reg.days.map((d) => d.minutes);
+  const min = Math.min(...values) - 30;
+  const max = Math.max(...values) + 30;
+  makeChart("c-sleep-regularity", {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        borderColor: "#6d5bd0",
+        backgroundColor: "rgba(109,91,208,.09)",
+        borderWidth: 2.5,
+        pointRadius: 3.5,
+        pointBackgroundColor: "#6d5bd0",
+        pointBorderColor: "#fff",
+        pointBorderWidth: 2,
+        tension: .35,
+        fill: true,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: (ctx) => {
+          const m = ctx.parsed.y;
+          const total = (18 * 60 + m) % (24 * 60);
+          return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(Math.round(total % 60)).padStart(2, "0")}`;
+        } },
+      } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#8b9a91", font: { size: 10 } } },
+        y: {
+          min, max,
+          grid: { color: "rgba(0,0,0,.05)", drawBorder: false },
+          ticks: { color: "#8b9a91", font: { size: 10 }, maxTicksLimit: 5,
+            callback: (v) => {
+              const total = (18 * 60 + Number(v)) % (24 * 60);
+              return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(Math.round(total % 60)).padStart(2, "0")}`;
+            } },
+        },
+      },
+    },
+  });
+}
+
+function slInsightCard(insight) {
+  const items = insight.items || [];
+  const itemsHTML = items.length
+    ? items.map((it) => `<div class="sl-item">
+        <h4><span class="dot ${it.severity}"></span>${esc(it.title)}</h4>
+        <p>${esc(it.detail)}</p>
+        <div class="sl-advice"><span class="ic">≡</span><div><strong>建议</strong><br>${esc(it.advice)}</div></div>
+      </div>`).join("")
+    : `<div class="sl-item"><p>各项阶段比例都在参考区间内，没有需要特别留意的地方。</p></div>`;
+  return `<section class="sl-card">
+    <div class="sl-summary">
+      <div class="lead"><span>🛏</span>昨晚综合评价</div>
+      ${esc(insight.summary)}
+    </div>
+    <div class="sl-card-head" style="margin-top:4px"><h3 style="font-size:16px">解读与建议</h3></div>
+    ${itemsHTML}
+    <div class="sl-ai" id="sl-ai-box">
+      <div class="hd"><span>✦</span>AI 深入解读
+        <button type="button" class="btn ghost" id="sl-ai-btn">生成</button></div>
+      <div id="sl-ai-body" class="muted">点「生成」让 AI 结合本晚数据给一段个性化建议。</div>
+    </div>
+  </section>`;
+}
+
+function sleepInsightHTML(data) {
+  if (!data || !data.available) {
+    return `<div class="empty">${esc((data && data.message) || "当天没有睡眠记录")}</div>` +
+      (data && data.regularity ? slRegularityCard(data.regularity) : "");
+  }
+  const s = data.session || {};
+  const bands = (data.bands || []).filter((b) => b.key !== "efficiency");
+  const eff = (data.bands || []).find((b) => b.key === "efficiency");
+  const score = data.score && data.score.score != null ? data.score.score : null;
+
+  return `
+    <section class="sl-hero">
+      <div class="sl-hero-copy">
+        <h2 class="sl-hero-title">${esc(data.verdict)}</h2>
+        <p class="sl-hero-sub">${score == null ? "可用数据不足" : `综合时长、效率、分期与体征得出`}</p>
+        <div class="sl-hero-grid">
+          <div class="sl-hero-cell"><b>${slMin(s.total_min)}<span class="u">${slMinUnit(s.total_min)}</span></b><span>睡眠总时长</span></div>
+          <div class="sl-hero-cell"><b>${slClock(s.start_ts)}</b><span>入睡时间</span></div>
+          <div class="sl-hero-cell"><b>${data.stage_pct && data.stage_pct.deep != null ? Math.round(data.stage_pct.deep) + "%" : "—"}</b><span>深睡占比</span></div>
+          <div class="sl-hero-cell"><b>${s.awake_cnt == null ? "—" : Number(s.awake_cnt) + '<span class="u">次</span>'}</b><span>清醒次数</span></div>
+          <div class="sl-hero-cell"><b>${data.efficiency_pct == null ? "—" : Math.round(data.efficiency_pct) + "%"}</b><span>睡眠效率</span></div>
+          <div class="sl-hero-cell"><b>${slClock(s.end_ts)}</b><span>醒来时间</span></div>
+        </div>
+      </div>
+      ${slRing(score)}
+    </section>
+
+    <section class="sl-card">
+      <div class="sl-card-head"><span class="ic">◧</span><h3>睡眠阶段</h3>
+        <span class="aside">数据来源：REDMI Watch 6</span></div>
+      <div class="sl-bands">${bands.map((b) => slBandRow(b, s.total_min)).join("")}</div>
+      ${slNightTimeline(s, data.stages)}
+      ${slHourGrid(s)}
+    </section>
+
+    <section class="sl-card">
+      <div class="sl-card-head"><span class="ic">◍</span><h3>睡眠效率</h3></div>
+      <div class="sl-eff">
+        <div class="sl-eff-val">${data.efficiency_pct == null ? "—" : Math.round(data.efficiency_pct)}<span class="pc">%</span></div>
+        <div class="sl-eff-bar">
+          <span class="sl-eff-band" style="left:85%;width:15%"></span>
+          ${data.efficiency_pct == null ? "" : `<span class="sl-eff-dot" style="left:${Math.min(100, data.efficiency_pct)}%"></span>`}
+        </div>
+        <div class="sl-eff-note">合理范围：85% ~ 100%</div>
+      </div>
+    </section>
+
+    ${slRegularityCard(data.regularity)}
+
+    <section class="sl-card">
+      <div class="sl-card-head"><span class="ic">♥</span><h3>健康体征</h3></div>
+      ${slVitals(s)}
+    </section>
+
+    ${slInsightCard(data)}
+  `;
+}
+
+// 生成按钮：只在用户点击时调用 AI，避免每次打开都消耗额度。
+function bindSleepAI(dateStr) {
+  const btn = $("sl-ai-btn");
+  const body = $("sl-ai-body");
+  if (!btn || !body) return;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    body.classList.remove("muted");
+    body.textContent = "正在生成…";
+    try {
+      const r = await api(`/api/sleep/ai?date=${dateStr}`);
+      body.textContent = typeof r.ai === "string" ? r.ai : JSON.stringify(r.ai);
+    } catch (e) {
+      body.classList.add("muted");
+      body.textContent = `生成失败：${e.message || e}`;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
 function sleepDetailHTML(sl, stages) {
   const timeline = sleepTimelineHTML(stages, sl);
   if (!sl) {
@@ -1855,7 +2344,20 @@ async function renderDaily() {
 
   // 睡眠构成（当天，环形）
   const sl = sd.sleep;
-  $("daily-sleep-detail").innerHTML = sleepDetailHTML(sl, sd.sleep_stages);
+  // 睡眠详情改用 /api/sleep/insight：评分、参考区间、规律性、规则引擎解读。
+  try {
+    const insight = await api(`/api/sleep/insight?date=${day}`);
+    if (state.page !== "daily" || fmtDate(state.refDate) !== day) return;
+    $("daily-sleep-detail").innerHTML = sleepInsightHTML(insight);
+    bindSleepAI(day);
+    if (insight && insight.available && insight.regularity) {
+      requestAnimationFrame(() => drawRegularity(insight.regularity));
+    }
+  } catch (err) {
+    if (state.page !== "daily" || fmtDate(state.refDate) !== day) return;
+    $("daily-sleep-detail").innerHTML =
+      `<div class="empty">睡眠解读加载失败：${esc(err.message || err)}</div>`;
+  }
   if (sl && Number(sl.has_stage)) {
     const sleepLabels = ["深睡", "浅睡", "清醒"];
     const sleepValues = [sl.deep_min, sl.light_min, sl.awake_min];

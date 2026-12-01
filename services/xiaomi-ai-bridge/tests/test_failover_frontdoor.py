@@ -55,6 +55,72 @@ class GatewayCandidatesTest(unittest.TestCase):
         self.assertEqual(len(gateway_candidates(models, primary, "m", {})), 1)
 
 
+class _FakeModelsWithConfig:
+    """备用链里每个渠道带自己的设置，用来区分是否支持图片。"""
+
+    def __init__(self, fallbacks):
+        self._fallbacks = fallbacks
+
+    def fallback_targets(self):
+        return self._fallbacks
+
+    def model_settings(self, provider, model):
+        return provider.get("settings", {})
+
+
+class MultimodalCandidateTest(unittest.TestCase):
+    """带图片的请求不能兜到纯文本模型上。
+
+    真实踩坑：主渠道（积分池）不可用时，请求兜到没开多模态的备用模型，
+    被网关自己的校验拦下并报「此模型未启用多模态输入」。
+    这条错误挂的却是用户请求的模型名，于是「主渠道挂了」被误读成「模型不支持图片」。
+    """
+
+    def _models(self):
+        text_only = {"id": "text", "models": ["plain"], "settings": {"multimodal": False}}
+        vision = {"id": "vision", "models": ["v2"], "settings": {"multimodal": True}}
+        return _FakeModelsWithConfig([(text_only, "plain"), (vision, "v2")])
+
+    def test_image_request_skips_text_only_fallback(self):
+        primary = {"id": "pool", "models": ["vision-model"]}
+
+        candidates = gateway_candidates(
+            self._models(), primary, "vision-model", {"multimodal": True},
+            require_multimodal=True,
+        )
+
+        self.assertEqual(
+            [(provider["id"], model) for provider, model, _ in candidates],
+            [("pool", "vision-model"), ("vision", "v2")],
+            "纯文本的备用模型必须剔除，否则会报出误导性的多模态错误",
+        )
+
+    def test_text_request_keeps_every_fallback(self):
+        primary = {"id": "pool", "models": ["vision-model"]}
+
+        candidates = gateway_candidates(
+            self._models(), primary, "vision-model", {"multimodal": True},
+            require_multimodal=False,
+        )
+
+        self.assertEqual(
+            [(provider["id"], model) for provider, model, _ in candidates],
+            [("pool", "vision-model"), ("text", "plain"), ("vision", "v2")],
+            "纯文本请求不受多模态约束，备用链要完整保留",
+        )
+
+    def test_image_request_without_vision_fallback_keeps_only_primary(self):
+        primary = {"id": "pool", "models": ["vision-model"]}
+        text_only = {"id": "text", "models": ["plain"], "settings": {"multimodal": False}}
+        models = _FakeModelsWithConfig([(text_only, "plain")])
+
+        candidates = gateway_candidates(
+            models, primary, "vision-model", {"multimodal": True}, require_multimodal=True,
+        )
+
+        self.assertEqual(len(candidates), 1, "没有多模态备用时必须只剩主候选，如实返回主渠道的错误")
+
+
 class _Server:
     """假上游：要么正常回 SSE，要么在拿到请求后断连/返回坏内容。"""
 

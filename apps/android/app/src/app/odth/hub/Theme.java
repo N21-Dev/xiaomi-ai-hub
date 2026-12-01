@@ -35,10 +35,15 @@ final class Theme {
 
     /** 设备卡片列数：手机 1 列、平板 2 列、大平板 3 列。 */
     static int columns(Context context) {
-        int width = widthDp(context);
-        if (width >= LARGE_DP) return 3;
-        if (width >= WIDE_DP) return 2;
+        int width = contentAreaDp(context);
+        if (context.getResources().getConfiguration().fontScale >= 1.3f) return width >= 720 ? 2 : 1;
+        if (width >= 920) return 3;
+        if (width >= 520) return 2;
         return 1;
+    }
+
+    static int contentAreaDp(Context context) {
+        return widthDp(context) - (wide(context) ? 88 : 0) - 2 * gutter(context);
     }
 
     /** 内容最大宽度：宽屏上不让文字横跨整屏，读起来更舒服。 */
@@ -50,6 +55,6 @@ final class Theme {
     }
 
     static int gutter(Context context) {
-        return wide(context) ? 20 : 16;
+        return wide(context) ? 28 : 20;
     }
 }

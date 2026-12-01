@@ -47,6 +47,7 @@ from ..ai import (
 from ..analysis.daily import build_daily_payload, _format_pace
 from ..ai.cache import cache_matches, input_fingerprint
 from ..analysis.period import build_period_stats
+from ..analysis.sleep_insight import bedtime_regularity, build_insight
 from ..analysis.report import build_report_payload, resolve_period_range
 from ..config import AIConfig, Config
 from .access_log import AccessLogStore, build_access_entry
@@ -1073,6 +1074,121 @@ def create_app(config: Config, ai_provider: AIConfigProvider | None = None) -> F
             ref = datetime.now(tz=CN_TZ).date()
         with open_repo() as repo:
             return build_period_stats(repo, kind, ref)
+
+    # ------------------------------------------------------------ 睡眠解读
+    def _sleep_payload(repo: Any, day: str) -> dict[str, Any]:
+        row = repo.conn.execute(
+            "SELECT * FROM sleep_session WHERE date = ? AND quality_flag = 'ok' AND is_nap = 0",
+            (day,),
+        ).fetchone()
+        stages = repo.conn.execute(
+            "SELECT stage, start_ts, end_ts, minutes FROM sleep_stage "
+            "WHERE date = ? AND end_ts > start_ts ORDER BY start_ts",
+            (day,),
+        ).fetchall()
+        session = dict(row) if row else None
+        total = (session or {}).get("total_min")
+        if session and session.get("has_stage") and total:
+            pct = {
+                key: (round(session[f"{key}_min"] / total * 100, 1)
+                      if session.get(f"{key}_min") is not None else None)
+                for key in ("deep", "light", "rem", "awake")
+            }
+        else:
+            pct = {k: None for k in ("deep", "light", "rem", "awake")}
+        eff = session.get("efficiency") if session else None
+        if eff is not None:
+            eff = round(float(eff) * (100 if float(eff) <= 1 else 1), 1)
+        return {"session": session, "stages": [dict(r) for r in stages],
+                "stage_pct": pct, "efficiency_pct": eff}
+
+    @app.get("/api/sleep/insight", tags=["睡眠"], dependencies=[Depends(require_auth)])
+    def sleep_insight(
+        date: str | None = Query(default=None, description="YYYY-MM-DD，默认今天"),
+        days: int = Query(default=7, ge=3, le=30, description="入睡规律性回看天数"),
+    ) -> dict[str, Any]:
+        """睡眠解读：评分、各阶段参考区间判定、规则引擎给出的解读与建议。
+
+        完全本地计算，不调用 AI；需要 AI 叙述时用 /api/sleep/ai。
+        """
+        try:
+            ref = datetime.fromisoformat(date).date() if date else datetime.now(tz=CN_TZ).date()
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="date 必须是 YYYY-MM-DD") from exc
+        with open_repo() as repo:
+            payload = _sleep_payload(repo, ref.isoformat())
+            regularity = bedtime_regularity(repo, ref, days=days)
+            if not payload["session"]:
+                return {
+                    "date": ref.isoformat(),
+                    "available": False,
+                    "message": "当天没有睡眠记录",
+                    "regularity": regularity,
+                    "bands": [],
+                    "items": [],
+                    "score": {"score": None, "parts": [], "note": "无睡眠记录"},
+                    "verdict": "暂无数据",
+                    "summary": "当天没有可用的睡眠记录。",
+                }
+            insight = build_insight(
+                payload["session"], payload["stage_pct"], payload["efficiency_pct"], regularity
+            )
+            return {
+                "date": ref.isoformat(),
+                "available": True,
+                "session": payload["session"],
+                "stages": payload["stages"],
+                "stage_pct": payload["stage_pct"],
+                "efficiency_pct": payload["efficiency_pct"],
+                **insight,
+            }
+
+    @app.get("/api/sleep/ai", tags=["睡眠"], dependencies=[Depends(require_auth)])
+    def sleep_ai(
+        date: str | None = Query(default=None, description="YYYY-MM-DD，默认今天"),
+    ) -> dict[str, Any]:
+        """在规则引擎结论之上，让 AI 补一段个性化叙述。失败不影响规则结论。"""
+        ai = current_ai()
+        if not ai.configured():
+            raise HTTPException(status_code=501, detail="AI 未配置：请到 AI 设置页启用服务")
+        try:
+            ref = datetime.fromisoformat(date).date() if date else datetime.now(tz=CN_TZ).date()
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="date 必须是 YYYY-MM-DD") from exc
+        with open_repo() as repo:
+            payload = _sleep_payload(repo, ref.isoformat())
+            if not payload["session"]:
+                raise HTTPException(status_code=404, detail="当天没有睡眠记录")
+            regularity = bedtime_regularity(repo, ref, days=7)
+            insight = build_insight(
+                payload["session"], payload["stage_pct"], payload["efficiency_pct"], regularity
+            )
+            brief = {
+                "date": ref.isoformat(),
+                "total_min": payload["session"].get("total_min"),
+                "stage_pct": payload["stage_pct"],
+                "efficiency_pct": payload["efficiency_pct"],
+                "awake_cnt": payload["session"].get("awake_cnt"),
+                "avg_hr": payload["session"].get("avg_hr"),
+                "min_spo2": payload["session"].get("min_spo2"),
+                "score": insight["score"]["score"],
+                "rule_verdict": insight["verdict"],
+                "rule_items": [{"title": i["title"], "severity": i["severity"]}
+                               for i in insight["items"]],
+                "regularity": {"average_clock": regularity.get("average_clock"),
+                               "spread_minutes": regularity.get("spread_minutes")},
+            }
+        try:
+            text = AIClient(ai).chat_reply(
+                "你是一名睡眠健康助手。只用中文回答，180 字以内，"
+                "先复述昨晚的关键数据，再针对规则引擎已标出的问题给出 2-3 条可执行建议。"
+                "不要下医疗诊断，不要重复罗列所有数字。",
+                json.dumps(brief, ensure_ascii=False),
+            )
+        except AIError as exc:
+            raise HTTPException(status_code=502, detail=f"AI 调用失败：{exc}") from exc
+        reply = text.get("reply") or text.get("message") or text.get("content") or ""
+        return {"date": ref.isoformat(), "ai": reply or text}
 
     # ------------------------------------------------------------ 运动
     @app.get("/api/workouts", tags=["数据"], dependencies=[Depends(require_auth)])

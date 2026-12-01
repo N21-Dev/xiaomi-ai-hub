@@ -55,41 +55,41 @@ final class Palette {
     // 浅色的主色/弱化文字/警告色都比第一版更深——原来的亮青绿配白字只有 2.69:1，
     // 「已开启」这类小字在阳光下基本看不清。
     static final Tokens LIGHT = new Tokens(
-            0xFFF5F6F8,  // bg
+            0xFFF6F8FA,  // bg
             0xFFFFFFFF,  // surface
-            0xFFF2F4F7,  // surface2
+            0xFFEEF2F5,  // surface2
             0xFFEDEFF3,  // divider
-            0xFFE6E9EF,  // outline
-            0xFF1B1E23,  // text      16.7:1
-            0xFF5A6472,  // text2      6.0:1
-            0xFF697180,  // text3      4.9:1
-            0xFF00795C,  // accent     白字 5.4:1
-            0xFFE6F7F2,  // accentSoft
+            0xFFDCE3E8,  // outline
+            0xFF17232C,  // text
+            0xFF51616D,  // text2
+            0xFF616F7B,  // text3: also exceeds 4.5:1 on surface2
+            0xFF006D60,  // accent
+            0xFFDDF3EC,  // accentSoft
             0xFFFFFFFF,  // accentText
             0xFF9A5B00,  // warn       5.4:1
             0xFFFDF3E3,  // warnSoft
             0xFFC7303A,  // danger     5.4:1
-            0xFF1B6BD6,  // blue
+            0xFF5256A8,  // blue: sleep and secondary information
             0xFFE3E6EB,  // switchOff
-            0xFFEEF1E9   // codeBg
+            0xFFEDF1F4   // codeBg
     );
 
     static final Tokens DARK = new Tokens(
-            0xFF0E1013,  // bg
-            0xFF171A1E,  // surface
-            0xFF1E2227,  // surface2
+            0xFF101416,  // bg
+            0xFF1B2226,  // surface
+            0xFF252E33,  // surface2
             0xFF23272D,  // divider
-            0xFF2A2F36,  // outline
+            0xFF354249,  // outline
             0xFFF1F3F5,  // text
             0xFFA6ADB7,  // text2
-            0xFF7F8792,  // text3      4.8:1
-            0xFF2BD6A8,  // accent（深底上需要更亮一档）
-            0xFF14322C,  // accentSoft
+            0xFF96A6AF,  // text3
+            0xFF7BD8C0,  // accent
+            0xFF203D35,  // accentSoft
             0xFF06231B,  // accentText（亮青绿上用深色字才够对比）
             0xFFF2B457,  // warn
             0xFF2E2517,  // warnSoft
             0xFFFF6B6E,  // danger
-            0xFF6AA6FF,  // blue
+            0xFFB8B7F4,  // blue
             0xFF343A42,  // switchOff
             0xFF1C2025   // codeBg
     );

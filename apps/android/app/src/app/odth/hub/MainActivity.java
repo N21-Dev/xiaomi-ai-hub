@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private static final int TAB_HOME = 1;
     private static final int TAB_HEALTH = 2;
     private static final int TAB_ME = 3;
-    private static final String[] TAB_NAMES = {"对话", "首页", "健康", "我的"};
+    private static final String[] TAB_NAMES = {"助手", "设备", "健康", "我的"};
     private static final String[] TAB_ICONS = {
             GlyphView.CHAT, GlyphView.HOME, GlyphView.HEALTH, GlyphView.ME};
 
@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private LinearLayout navHost;
     private TextView headerTitle;
     private TextView headerSubtitle;
+    private View newConversation;
 
     private int currentTab = TAB_CHAT;
     /** recreate() 之后要回到原来那一页，进程内传递即可。 */
@@ -62,7 +63,13 @@ public class MainActivity extends Activity {
             showSetup(null);
         } else {
             api = new Api(server, prefs);
-            showMain(restoreTab >= 0 ? restoreTab : TAB_CHAT);
+            int tab = savedInstanceState != null ? savedInstanceState.getInt("tab", TAB_CHAT)
+                    : restoreTab >= 0 ? restoreTab : TAB_CHAT;
+            showMain(tab);
+            if (savedInstanceState != null && savedInstanceState.containsKey("chat")) {
+                if (chatScreen == null) chatScreen = new ChatScreen(this, api);
+                chatScreen.restore(savedInstanceState.getBundle("chat"));
+            }
             restoreTab = -1;
         }
     }
@@ -93,11 +100,14 @@ public class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(android.content.res.Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        // 选了「跟随系统」时，系统切深色要跟着变；显式选过的就不动
-        if (prefs != null && prefs.themeMode() == Prefs.THEME_SYSTEM) {
-            restoreTab = currentTab;
-            recreate();
-        }
+        restoreTab = currentTab;
+        recreate();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("tab", currentTab);
+        if (chatScreen != null) state.putBundle("chat", chatScreen.save());
     }
 
     ServerConfig server() {
@@ -122,8 +132,12 @@ public class MainActivity extends Activity {
         navHost = wide ? buildRail() : buildBottomBar();
 
         if (wide) {
-            root.addView(navHost, new LinearLayout.LayoutParams(
-                    Ui.dp(this, 96), ViewGroup.LayoutParams.MATCH_PARENT));
+            ScrollView navigation = new ScrollView(this);
+            navigation.setFillViewport(true);
+            navigation.setVerticalScrollBarEnabled(false);
+            navigation.addView(navHost);
+            root.addView(navigation, new LinearLayout.LayoutParams(
+                    Ui.dp(this, 88), ViewGroup.LayoutParams.MATCH_PARENT));
             root.addView(body, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         } else {
@@ -141,7 +155,7 @@ public class MainActivity extends Activity {
         LinearLayout header = Ui.column(this);
         header.setBackgroundColor(Ui.BG);
         int padH = Ui.dp(this, Theme.gutter(this));
-        header.setPadding(padH, Ui.dp(this, Theme.wide(this) ? 22 : 16), padH, Ui.dp(this, 8));
+        header.setPadding(padH, Ui.dp(this, 12), padH, Ui.dp(this, 12));
 
         LinearLayout line = Ui.row(this);
         LinearLayout titles = Ui.column(this);
@@ -153,9 +167,16 @@ public class MainActivity extends Activity {
         line.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView refresh = Ui.textButton(this, "刷新", Ui.ACCENT);
-        refresh.setOnClickListener(view -> refreshCurrent());
-        line.addView(refresh);
+        newConversation = Ui.iconButton(this, GlyphView.RESET, "新对话", () -> {
+            if (chatScreen != null) Ui.dialog(this).setTitle("开始新对话？")
+                    .setMessage("当前对话将从窗口中清空。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("新对话", (dialog, which) -> chatScreen.clear()).show();
+        });
+        line.addView(newConversation);
+        View gap = new View(this);
+        line.addView(gap, new LinearLayout.LayoutParams(Ui.dp(this, 8), 1));
+        line.addView(Ui.iconButton(this, GlyphView.REFRESH, "刷新当前页面", this::refreshCurrent));
         header.addView(line);
         return header;
     }
@@ -163,8 +184,7 @@ public class MainActivity extends Activity {
     private LinearLayout buildBottomBar() {
         LinearLayout bar = Ui.row(this);
         bar.setBackgroundColor(Ui.SURFACE);
-        bar.setElevation(Ui.dp(this, 8));
-        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 10));
+        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         for (int index = 0; index < TAB_NAMES.length; index++) {
             bar.addView(navItem(TAB_NAMES[index], TAB_ICONS[index], index, false),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -175,13 +195,14 @@ public class MainActivity extends Activity {
     private LinearLayout buildRail() {
         LinearLayout rail = Ui.column(this);
         rail.setBackgroundColor(Ui.SURFACE);
-        rail.setPadding(Ui.dp(this, 10), Ui.dp(this, 24), Ui.dp(this, 10), Ui.dp(this, 16));
-        rail.setElevation(Ui.dp(this, 2));
+        boolean compact = getResources().getConfiguration().screenHeightDp < 480;
+        rail.setPadding(Ui.dp(this, 8), Ui.dp(this, compact ? 8 : 24),
+                Ui.dp(this, 8), Ui.dp(this, compact ? 8 : 16));
         for (int index = 0; index < TAB_NAMES.length; index++) {
             View item = navItem(TAB_NAMES[index], TAB_ICONS[index], index, true);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.bottomMargin = Ui.dp(this, 8);
+            params.bottomMargin = Ui.dp(this, compact ? 0 : 8);
             rail.addView(item, params);
         }
         return rail;
@@ -190,19 +211,26 @@ public class MainActivity extends Activity {
     private View navItem(String label, String icon, int index, boolean rail) {
         LinearLayout item = Ui.column(this);
         item.setGravity(Gravity.CENTER);
-        int padV = Ui.dp(this, rail ? 12 : 6);
+        int padV = Ui.dp(this, 4);
         item.setPadding(0, padV, 0, padV);
         item.setTag(index);
 
-        boolean primary = index == TAB_CHAT;
-        int iconSize = primary ? 25 : 21;
-        GlyphView glyph = new GlyphView(this, icon, index == currentTab ? Ui.ACCENT
-                : (primary ? Ui.TEXT_2 : Ui.TEXT_3));
-        item.addView(glyph, new LinearLayout.LayoutParams(
-                Ui.dp(this, iconSize), Ui.dp(this, iconSize)));
+        item.setMinimumHeight(Ui.dp(this, 64));
+        item.setFocusable(true);
+        item.setContentDescription(label);
+        item.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Ui.blend(Ui.SURFACE, Ui.ACCENT, 0.2f)),
+                Ui.round(Ui.SURFACE, 12, this), null));
+        FrameLayout indicator = new FrameLayout(this);
+        GlyphView glyph = new GlyphView(this, icon, index == currentTab ? Ui.ACCENT : Ui.TEXT_2);
+        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        indicator.addView(glyph, new FrameLayout.LayoutParams(
+                Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        item.addView(indicator, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 32)));
 
-        TextView text = Ui.text(this, label, primary ? 11.5f : 10.5f,
-                index == currentTab ? Ui.ACCENT : (primary ? Ui.TEXT_2 : Ui.TEXT_3));
+        TextView text = Ui.text(this, label, 12,
+                index == currentTab ? Ui.ACCENT : Ui.TEXT_2);
+        text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         text.setGravity(Gravity.CENTER);
         text.setPadding(0, Ui.dp(this, 4), 0, 0);
         if (index == currentTab) {
@@ -241,37 +269,35 @@ public class MainActivity extends Activity {
                 screen = homeScreen;
         }
         View pane = screen.view();
+        if (pane.getParent() instanceof ViewGroup) ((ViewGroup) pane.getParent()).removeView(pane);
         contentHost.addView(pane);
         Ui.contentIn(pane);
         boolean primary = tab == TAB_CHAT;
-        headerTitle.setText(primary ? "AI 助手" : TAB_NAMES[tab]);
-        headerTitle.setTextSize(primary ? 26 : 18);
-        headerTitle.setTextColor(primary ? Ui.TEXT : Ui.TEXT_2);
-        headerSubtitle.setText(primary ? "说一句，我来处理" : server.label());
-        headerSubtitle.setVisibility(primary || Theme.wide(this) ? View.VISIBLE : View.VISIBLE);
+        headerTitle.setText(primary ? "家庭助手" : tab == TAB_HOME ? "家中设备" : tab == TAB_HEALTH ? "健康空间" : "我的中枢");
+        headerTitle.setTextSize(22);
+        headerTitle.setTextColor(Ui.TEXT);
+        headerSubtitle.setText(server.label());
+        headerSubtitle.setSingleLine(true);
+        headerSubtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        newConversation.setVisibility(primary ? View.VISIBLE : View.GONE);
         screen.refresh();
     }
 
     private void paintNav() {
         if (navHost == null) return;
-        boolean rail = Theme.wide(this);
         for (int i = 0; i < navHost.getChildCount(); i++) {
             LinearLayout item = (LinearLayout) navHost.getChildAt(i);
             int index = (Integer) item.getTag();
             boolean active = index == currentTab;
-            ((GlyphView) item.getChildAt(0)).setColor(active ? Ui.ACCENT : Ui.TEXT_3);
+            FrameLayout indicator = (FrameLayout) item.getChildAt(0);
+            indicator.setBackground(active ? Ui.round(Ui.ACCENT_SOFT, 999, this) : null);
+            ((GlyphView) indicator.getChildAt(0)).setColor(active ? Ui.ACCENT : Ui.TEXT_2);
             TextView label = (TextView) item.getChildAt(1);
-            label.setTextColor(active ? Ui.ACCENT : Ui.TEXT_3);
+            label.setTextColor(active ? Ui.ACCENT : Ui.TEXT_2);
+            item.setSelected(active);
             label.setTypeface(android.graphics.Typeface.create(
                     active ? "sans-serif-medium" : "sans-serif",
                     android.graphics.Typeface.NORMAL));
-            if (rail) {
-                item.setBackground(active ? Ui.round(Ui.ACCENT_SOFT, 16, this) : null);
-            }
-            float scale = active ? 1.04f : 1f;
-            item.animate().scaleX(scale).scaleY(scale).setDuration(160)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                    .start();
         }
     }
 
@@ -363,7 +389,7 @@ public class MainActivity extends Activity {
                             android.widget.Toast.makeText(this,
                                     reply.ok() ? "登录成功" : "登录失败：" + reply.message(),
                                     android.widget.Toast.LENGTH_LONG).show();
-                            if (reply.ok()) onSessionChanged();
+                            if (reply.ok()) showMain(currentTab);
                         });
                     }).start();
                 })

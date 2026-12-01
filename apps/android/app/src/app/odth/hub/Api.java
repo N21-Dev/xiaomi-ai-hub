@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -113,6 +114,7 @@ final class Api {
         if (name.contains("UnknownHost")) return "找不到服务器";
         if (name.contains("Connect")) return "连不上服务器";
         if (name.contains("Timeout") || name.contains("SocketTimeout")) return "连接超时";
+        if (error instanceof IOException) return "读取服务器响应失败，请重试";
         return name;
     }
 
@@ -173,13 +175,13 @@ final class Api {
     // ---------------------------------------------------------------- 登录
 
     Reply login(String username, String password) {
+        HttpURLConnection connection = null;
         try {
             JSONObject body = new JSONObject();
             body.put("username", username);
             body.put("password", password);
             body.put("next", "/");
-            HttpURLConnection connection = (HttpURLConnection)
-                    new URL(server.panelBase() + "/api/auth/login").openConnection();
+            connection = (HttpURLConnection) new URL(server.panelBase() + "/api/auth/login").openConnection();
             connection.setConnectTimeout(CONNECT_TIMEOUT);
             connection.setReadTimeout(READ_TIMEOUT);
             connection.setRequestMethod("POST");
@@ -196,11 +198,12 @@ final class Api {
                 prefs.setCsrf(server, "");
             }
             Reply reply = new Reply(status, text, status == 200 && token == null ? "登录成功但没有拿到会话" : null);
-            connection.disconnect();
             if (reply.ok()) refreshSession();   // 拿到本次会话的写操作校验码
             return reply;
         } catch (Exception error) {
             return new Reply(0, "", friendly(error));
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
 
@@ -272,6 +275,11 @@ final class Api {
         return post("/api/automations/" + urlEncode(id) + "/action", body);
     }
 
+    /** 中断当前这一轮（工具循环跑到一半也能停）。 */
+    Reply stopTurn() {
+        return post("/api/actions/stop-turn", new JSONObject());
+    }
+
     Reply chat(String prompt, boolean context, String conversationId) {
         JSONObject body = new JSONObject();
         try {
@@ -316,7 +324,7 @@ final class Api {
         }
     }
 
-    private static String read(InputStream stream) {
+    private static String read(InputStream stream) throws IOException {
         if (stream == null) return "";
         try (InputStream input = stream; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
@@ -324,12 +332,10 @@ final class Api {
             int total = 0;
             while ((read = input.read(buffer)) > 0) {
                 total += read;
-                if (total > 2 * 1024 * 1024) break;
+                if (total > 2 * 1024 * 1024) throw new IOException("Response exceeds limit");
                 out.write(buffer, 0, read);
             }
             return out.toString("UTF-8");
-        } catch (Exception error) {
-            return "";
         }
     }
 

@@ -5,6 +5,7 @@
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REQUESTS = []
@@ -143,11 +144,19 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b"{}"
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = {}
+        if path == "/api/actions/chat":
+            REQUESTS.append({"path": path, "payload": payload})
+            # 故意慢：模拟 agent 跑多步工具，用来验证客户端能不能取消
+            time.sleep(float(payload.get("slow", 20)) if isinstance(payload, dict) else 20)
+            return self._json({"ok": True, "answer": "（假面板的回复）"})
+        if path == "/api/actions/stop-turn":
+            REQUESTS.append({"path": path, "payload": payload})
+            return self._json({"ok": True})
         if path.startswith("/api/home/devices/") and path.endswith("/control"):
-            try:
-                payload = json.loads(raw)
-            except ValueError:
-                payload = {}
             REQUESTS.append({"path": path, "payload": payload})
             # 真实中枢会把回读写进设备资源，之后 /api/home 返回的就是新值；
             # 假面板也要照着改，否则刷新会把界面打回旧状态，测出来的行为是假的。

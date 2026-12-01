@@ -12,6 +12,7 @@ final class TrendChart extends View {
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final android.graphics.RectF bounds = new android.graphics.RectF();
 
     private float[] values = new float[0];
     private String[] labels = new String[0];
@@ -30,6 +31,11 @@ final class TrendChart extends View {
     void setData(float[] values, String[] labels) {
         this.values = values;
         this.labels = labels;
+        StringBuilder description = new StringBuilder("步数趋势");
+        for (int i = 0; i < values.length; i++) description.append("，")
+                .append(i < labels.length ? labels[i] : "").append("：").append(Math.round(values[i])).append("步");
+        setContentDescription(description.toString());
+        setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         invalidate();
     }
 
@@ -40,6 +46,9 @@ final class TrendChart extends View {
         float height = getHeight();
         float labelSpace = 26f * getResources().getDisplayMetrics().density;
         float chartHeight = height - labelSpace;
+        bar.setColor(Ui.ACCENT);
+        text.setColor(Ui.TEXT_3);
+        line.setColor(Ui.OUTLINE);
         canvas.drawLine(0, chartHeight, width, chartHeight, line);
 
         if (values.length == 0) {
@@ -56,18 +65,20 @@ final class TrendChart extends View {
         for (int i = 0; i < values.length; i++) {
             float value = values[i];
             float ratio = Math.max(0f, Math.min(1f, value / max));
-            float barHeight = Math.max(2f, ratio * (chartHeight - 12f));
+            float barHeight = ratio * (chartHeight - 22f * getResources().getDisplayMetrics().density);
             float left = i * slot + (slot - barWidth) / 2f;
             float top = chartHeight - barHeight;
-            android.graphics.RectF rect = new android.graphics.RectF(
-                    left, top, left + barWidth, chartHeight);
+            bounds.set(left, top, left + barWidth, chartHeight);
             float radius = barWidth / 2f;
-            canvas.drawRoundRect(rect, radius, radius, bar);
+            if (value > 0) canvas.drawRoundRect(bounds, radius, radius, bar);
+            canvas.drawText(String.valueOf(Math.round(value)), i * slot + slot / 2f,
+                    Math.max(text.getTextSize(), top - 8f), text);
 
             String label = i < labels.length ? labels[i] : "";
             if (!label.isEmpty()) {
                 text.setColor(Ui.TEXT_3);
-                canvas.drawText(label, i * slot + slot / 2f, height - 8f, text);
+                canvas.drawText(label.length() > 2 ? label.substring(label.length() - 2) : label,
+                        i * slot + slot / 2f, height - 8f, text);
             }
         }
     }

@@ -51,6 +51,16 @@ def home_resource_id(category: str, key: str) -> str:
     return f"home.{category}.{key}"
 
 
+
+def _is_conversation_throttle(exc: BaseException) -> bool:
+    """小米对话接口的频率风控（code 999）或会话失效。
+
+    999 不是鉴权失败也不是网络错误。继续按原频率重试只会延长封禁，
+    因此单独识别并做指数退避。
+    """
+    text = str(exc).lower()
+    return "code 999" in text or "session expired" in text
+
 class ReconnectRequested(RuntimeError):
     pass
 
@@ -1877,6 +1887,9 @@ class Bridge:
 
     async def _poll_loop(self, stop_event: asyncio.Event) -> None:
         failures = 0
+        # 小米对话接口的 999 是频率风控：继续按原间隔请求只会延长封禁。
+        # 收到后按指数退避（5s 起，最长 60s），成功一次立即重置。
+        backoff = 0.0
         while not stop_event.is_set():
             self._expire_continuous_mode()
             if self.reconnect_event.is_set():
@@ -1886,20 +1899,28 @@ class Bridge:
                 self.status.last_poll_at = utc_now()
                 self.status.last_error = None
                 failures = 0
+                backoff = 0.0
                 await self._consume(records)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 failures += 1
                 self.status.last_error = str(exc)
-                LOGGER.warning("Xiaomi polling failed (%d/3): %s", failures, exc)
+                if _is_conversation_throttle(exc):
+                    backoff = min(60.0, (backoff * 2) if backoff else 5.0)
+                    self.status.last_error = f"{exc}（退避 {backoff:.0f}s）"
+                    LOGGER.warning(
+                        "Xiaomi throttled (%d/3), backing off %.0fs: %s",
+                        failures, backoff, exc,
+                    )
+                else:
+                    LOGGER.warning("Xiaomi polling failed (%d/3): %s", failures, exc)
                 if failures >= 3:
                     raise
 
+            delay = max(self.settings.poll_interval_seconds, backoff)
             try:
-                await asyncio.wait_for(
-                    stop_event.wait(), timeout=self.settings.poll_interval_seconds
-                )
+                await asyncio.wait_for(stop_event.wait(), timeout=delay)
             except TimeoutError:
                 pass
 

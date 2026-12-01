@@ -46,7 +46,7 @@ final class SettingsScreen implements Screen {
         list = Ui.column(host);
         int gutter = Ui.dp(host, Theme.gutter(host));
         list.setPadding(gutter, Ui.dp(host, 4), gutter, Ui.dp(host, 24));
-        scroll.addView(list);
+        scroll.addView(Ui.centered(host, list, 1080));
     }
 
     @Override
@@ -106,122 +106,65 @@ final class SettingsScreen implements Screen {
     // ------------------------------------------------------------ 卡片
 
     private View serverCard(ServerConfig server) {
-        LinearLayout card = Ui.card(host);
-        card.addView(Ui.section(host, "服务器"));
-        TextView address = Ui.text(host, server.panelBase(), 17, Ui.TEXT);
-        address.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                android.graphics.Typeface.NORMAL));
-        address.setPadding(0, Ui.dp(host, 2), 0, Ui.dp(host, 6));
-        card.addView(address);
-        card.addView(Ui.meta(host, "健康服务  " + server.healthBase()));
-
-        TextView edit = Ui.ghostButton(host, "修改地址 / 端口");
-        edit.setOnClickListener(view -> host.showSetup(server));
-        card.addView(Ui.space(host, 12));
-        card.addView(edit);
+        LinearLayout card = Ui.column(host);
+        card.addView(Ui.section(host, "连接"));
+        card.addView(Ui.settingRow(host, GlyphView.ROUTER, "服务器", server.panelBase(),
+                () -> host.showSetup(server)));
         return card;
     }
 
     private View accountCard() {
-        LinearLayout card = Ui.card(host);
-        card.addView(Ui.section(host, "面板账号"));
+        LinearLayout card = Ui.column(host);
 
         boolean loggedIn = api.hasSession();
-        LinearLayout stateRow = Ui.row(host);
-        stateRow.setPadding(0, Ui.dp(host, 2), 0, Ui.dp(host, 10));
-        stateRow.addView(Ui.chip(host, loggedIn ? "已登录" : "未登录",
-                loggedIn ? Ui.ACCENT : Ui.WARN,
-                loggedIn ? Ui.ACCENT_SOFT : Ui.WARN_SOFT));
-        TextView detail = Ui.caption(host, loggedIn
-                ? "   会话 7 天有效" : "   设备与对话需要登录");
-        stateRow.addView(detail);
-        card.addView(stateRow);
-
-        TextView action = loggedIn ? Ui.ghostButton(host, "退出登录") : Ui.primaryButton(host, "登录面板");
-        action.setOnClickListener(view -> {
-            if (api.hasSession()) {
-                api.logout();
-                Toast.makeText(host, "已退出登录", Toast.LENGTH_SHORT).show();
-                host.onSessionChanged();
-                refresh();
-            } else {
-                host.promptLogin();
-            }
-        });
-        card.addView(action);
+        card.addView(Ui.space(host, 2));
+        card.addView(Ui.settingRow(host, GlyphView.ME, "面板账号",
+                loggedIn ? "已登录 · 管理登录状态" : "未登录 · 点击登录", () -> {
+                    if (!api.hasSession()) {host.promptLogin(); return;}
+                    Ui.dialog(host).setTitle("退出登录？").setNegativeButton("取消", null)
+                            .setPositiveButton("退出", (dialog, which) -> new Thread(() -> {
+                                api.logout();
+                                host.runOnUiThread(() -> {
+                                    if (host.isFinishing() || host.isDestroyed()) return;
+                                    host.onSessionChanged(); refresh();
+                                });
+                            }).start()).show();
+                }));
         return card;
     }
 
     private LinearLayout modelPlaceholder() {
-        LinearLayout card = Ui.card(host);
-        card.addView(Ui.section(host, "当前模型"));
-        card.addView(Ui.text(host, "读取中…", 15, Ui.TEXT_2));
+        LinearLayout card = Ui.column(host);
+        card.addView(Ui.section(host, "助手"));
+        card.addView(Ui.settingRow(host, GlyphView.CHAT, "当前模型", "读取中…", null));
         return card;
     }
 
     private View appearanceCard() {
-        LinearLayout card = Ui.card(host);
-        card.addView(Ui.section(host, "外观"));
-
-        LinearLayout row = Ui.row(host);
+        LinearLayout card = Ui.column(host);
+        card.addView(Ui.section(host, "偏好"));
         String[] labels = {"跟随系统", "浅色", "深色"};
         int current = prefs.themeMode();
-        for (int mode = 0; mode < labels.length; mode++) {
-            boolean active = mode == current;
-            TextView chip = Ui.text(host, labels[mode], 13.5f,
-                    active ? Ui.ACCENT : Ui.TEXT_2);
-            chip.setGravity(Gravity.CENTER);
-            chip.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                    android.graphics.Typeface.NORMAL));
-            chip.setBackground(Ui.round(active ? Ui.ACCENT_SOFT : Ui.SURFACE_2, 999, host));
-            int padH = Ui.dp(host, 14);
-            int padV = Ui.dp(host, 9);
-            chip.setPadding(padH, padV, padH, padV);
-            chip.setClickable(true);
-            chip.setMinHeight(Ui.dp(host, 48));
-            Ui.pressable(chip);
-            final int picked = mode;
-            chip.setOnClickListener(view -> {
-                prefs.setThemeMode(picked);
-                host.applyTheme();
-            });
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (mode > 0) params.leftMargin = Ui.dp(host, 8);
-            row.addView(chip, params);
-        }
-        card.addView(row);
-
-        TextView note = Ui.meta(host, "深色模式用于夜间；选「跟随系统」时随手机设置切换。");
-        note.setPadding(0, Ui.dp(host, 10), 0, 0);
-        card.addView(note);
+        card.addView(Ui.settingRow(host, GlyphView.APPEARANCE, "外观", labels[current], () ->
+                Ui.dialog(host).setTitle("外观").setSingleChoiceItems(labels, current, (dialog, picked) -> {
+                    dialog.dismiss(); prefs.setThemeMode(picked); host.applyTheme();
+                }).setNegativeButton("取消", null).show()));
         return card;
     }
 
     private View aboutCard() {
-        LinearLayout card = Ui.card(host);
-        card.addView(Ui.section(host, "关于"));
-
-        LinearLayout head = Ui.row(host);
-        TextView name = Ui.text(host, "家庭中枢 Android 客户端", 15, Ui.TEXT);
-        name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                android.graphics.Typeface.NORMAL));
-        head.addView(name, Ui.weight(1f));
-        head.addView(Ui.text(host, "v" + Updater.versionName(host), 13, Ui.TEXT_3));
-        card.addView(head);
+        LinearLayout card = Ui.column(host);
+        card.addView(Ui.section(host, "应用"));
+        card.addView(Ui.settingRow(host, GlyphView.DEVICE, "家庭中枢",
+                "版本 " + Updater.versionName(host), null));
 
         updateStatusView = Ui.meta(host, updateStatus);
         updateStatusView.setPadding(0, Ui.dp(host, 6), 0, Ui.dp(host, 10));
         card.addView(updateStatusView);
 
-        updateButton = Ui.primaryButton(host, "检查更新");
+        updateButton = Ui.textButton(host, "检查更新", Ui.ACCENT);
         updateButton.setOnClickListener(view -> onUpdateClick());
         card.addView(updateButton);
-
-        TextView note = Ui.meta(host, "更新包由中枢直接提供，不走应用商店。下载后会校验内容与签名，"
-                + "再交给系统安装器；装不装由你决定。");
-        note.setPadding(0, Ui.dp(host, 10), 0, 0);
-        card.addView(note);
 
         applyUpdateState();
         return card;
@@ -349,13 +292,13 @@ final class SettingsScreen implements Screen {
         if (host.isFinishing() || modelCard == null) return;
         int index = list.indexOfChild(modelCard);
         boolean nested = index < 0;
-        LinearLayout card = Ui.card(host);
-        card.addView(Ui.section(host, "当前模型"));
+        LinearLayout card = Ui.column(host);
+        card.addView(Ui.section(host, "助手"));
 
         if (!reply.ok()) {
-            card.addView(Ui.text(host,
-                    reply.status == 401 ? "登录后可查看并切换模型" : "读取失败：" + reply.message(),
-                    14, reply.status == 401 ? Ui.WARN : Ui.DANGER));
+            card.addView(Ui.settingRow(host, GlyphView.CHAT, "当前模型",
+                    reply.status == 401 ? "登录后可查看" : "读取失败：" + reply.message(),
+                    reply.status == 401 ? host::promptLogin : this::loadModel));
             replaceModelCard(card);
             return;
         }
@@ -365,12 +308,8 @@ final class SettingsScreen implements Screen {
         String providerId = active == null ? "" : active.optString("provider_id");
         String model = active == null ? "" : active.optString("model");
 
-        TextView current = Ui.text(host, model.isEmpty() ? "未设置" : model, 18, Ui.TEXT);
-        current.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                android.graphics.Typeface.NORMAL));
-        current.setPadding(0, Ui.dp(host, 2), 0, Ui.dp(host, 2));
-        card.addView(current);
-        if (!providerId.isEmpty()) card.addView(Ui.meta(host, "渠道 " + providerId));
+        card.addView(Ui.settingRow(host, GlyphView.CHAT, "当前模型",
+                model.isEmpty() ? "未设置" : model, () -> chooseModel(payload)));
 
         JSONArray fallback = Api.array(payload, "fallback");
         if (fallback.length() > 0) {
@@ -386,10 +325,6 @@ final class SettingsScreen implements Screen {
             card.addView(line);
         }
 
-        TextView switchModel = Ui.ghostButton(host, "切换模型");
-        switchModel.setOnClickListener(view -> chooseModel(payload));
-        card.addView(Ui.space(host, 12));
-        card.addView(switchModel);
         replaceModelCard(card);
     }
 

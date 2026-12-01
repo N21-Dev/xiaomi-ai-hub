@@ -24,6 +24,10 @@ final class GlyphView extends View {
     static final String ROUTER = "router";
     static final String DEVICE = "device";
     static final String SEND = "send";
+    static final String REFRESH = "refresh";
+    static final String RESET = "reset";
+    static final String CHEVRON = "chevron";
+    static final String APPEARANCE = "appearance";
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -62,6 +66,23 @@ final class GlyphView extends View {
         float u = Math.min(w, h) / 2f;
 
         switch (name == null ? DEVICE : name) {
+            case REFRESH:
+                rect.set(cx-u*.68f,cy-u*.68f,cx+u*.68f,cy+u*.68f);
+                canvas.drawArc(rect, -35, 290, false, paint);
+                path.reset(); path.moveTo(cx+u*.7f,cy-u*.7f); path.lineTo(cx+u*.7f,cy-u*.1f);
+                path.lineTo(cx+u*.1f,cy-u*.1f); canvas.drawPath(path,paint); break;
+            case RESET:
+                canvas.drawRoundRect(cx-u*.7f,cy-u*.65f,cx+u*.7f,cy+u*.65f,u*.22f,u*.22f,paint);
+                canvas.drawLine(cx,cy-u*.3f,cx,cy+u*.3f,paint);
+                canvas.drawLine(cx-u*.3f,cy,cx+u*.3f,cy,paint); break;
+            case CHEVRON:
+                path.reset();path.moveTo(cx-u*.24f,cy-u*.48f);path.lineTo(cx+u*.24f,cy);
+                path.lineTo(cx-u*.24f,cy+u*.48f);canvas.drawPath(path,paint);break;
+            case APPEARANCE:
+                canvas.drawCircle(cx,cy,u*.7f,paint);
+                paint.setStyle(Paint.Style.FILL);
+                rect.set(cx-u*.7f,cy-u*.7f,cx+u*.7f,cy+u*.7f);
+                canvas.drawArc(rect,90,180,true,paint);paint.setStyle(Paint.Style.STROKE);break;
             case HOME:
                 path.reset();
                 path.moveTo(cx - u * 0.88f, cy + u * 0.06f);

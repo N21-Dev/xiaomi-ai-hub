@@ -13,6 +13,10 @@ dependencies = [
   "aiohttp>=3.11,<4",
   "miservice_fork==2.9.3",
   "paho-mqtt>=2.1,<3",
+  # Web Push：VAPID 签名与 aes128gcm 加密，自己实现不现实
+  "pywebpush>=2.5,<3",
+  # MCP 服务器（mcp_server.py）。2.x 起 FastMCP 更名为 MCPServer。
+  "mcp>=2.3,<3",
 ]
 
 [project.scripts]
@@ -25,4 +29,4 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-xiaomi_ai_bridge = ["web/*.html", "web/*.css", "web/*.js", "web/*.png", "licenses/*.txt", "licenses/*.md"]
+xiaomi_ai_bridge = ["web/*.html", "web/*.css", "web/*.js", "web/*.png", "web/*.json"]

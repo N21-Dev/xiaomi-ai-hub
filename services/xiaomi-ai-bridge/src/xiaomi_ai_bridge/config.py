@@ -143,7 +143,10 @@ class Settings:
             end_continuous_keyword=os.getenv(
                 "END_CONTINUOUS_KEYWORD", "结束连续对话"
             ).strip(),
-            poll_interval_seconds=_float_env("POLL_INTERVAL_SECONDS", 0.5, 0.5),
+            # 小米对话接口有频率风控：约 0.5s 间隔连续 6 次即返回 code 999，
+            # 而 999 会影响同一账号下所有小米 API（含健康数据）。
+            # 默认 2s，配合 90s 的 max_question_age 仍能及时取到问题。
+            poll_interval_seconds=_float_env("POLL_INTERVAL_SECONDS", 2.0, 0.5),
             home_state_poll_seconds=_int_env("HOME_STATE_POLL_SECONDS", 60, 15),
             reconnect_delay_seconds=_float_env("RECONNECT_DELAY_SECONDS", 15.0, 1.0),
             max_question_age_seconds=_int_env("MAX_QUESTION_AGE_SECONDS", 90, 10),

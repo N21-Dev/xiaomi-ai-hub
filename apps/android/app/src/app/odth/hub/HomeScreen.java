@@ -9,6 +9,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.HorizontalScrollView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -26,6 +27,9 @@ final class HomeScreen implements Screen {
     private final ScrollView scroll;
     private final LinearLayout content;
     private final TextView summary;
+    private Api.Reply latestReply;
+    private String selectedRoom = "";
+    private int readGeneration;
     /** 设备 key -> 卡片上的开关/状态文字，控制成功后就地更新，避免整页重建跳回顶部。 */
     private final Map<String, SwitchView> powerViews = new LinkedHashMap<>();
     private final Map<String, TextView> statusViews = new LinkedHashMap<>();
@@ -46,7 +50,7 @@ final class HomeScreen implements Screen {
         summary.setPadding(Ui.dp(host, 4), 0, 0, Ui.dp(host, 10));
         content.addView(summary);
 
-        scroll.addView(content);
+        scroll.addView(Ui.centered(host, content, 1180));
     }
 
     @Override
@@ -57,14 +61,15 @@ final class HomeScreen implements Screen {
     @Override
     public void refresh() {
         summary.setText("正在读取设备…");
+        final int generation = ++readGeneration;
         new Thread(() -> {
             Api.Reply reply = api.home();
-            host.runOnUiThread(() -> render(reply));
+            host.runOnUiThread(() -> {if (generation == readGeneration) render(reply);});
         }).start();
     }
 
     private void render(Api.Reply reply) {
-        if (host.isFinishing()) return;
+        if (host.isFinishing() || host.isDestroyed()) return;
         content.removeAllViews();
         powerViews.clear();
         statusViews.clear();
@@ -84,6 +89,12 @@ final class HomeScreen implements Screen {
         }
 
         JSONObject payload = reply.json();
+        if (payload == null || payload.optJSONArray("devices") == null) {
+            summary.setText("设备响应不完整，请刷新重试。");
+            summary.setTextColor(Ui.DANGER);
+            return;
+        }
+        latestReply = reply;
         JSONArray devices = Api.array(payload, "devices");
         if (devices.length() == 0) {
             summary.setText("还没有设备。到服务器上完成米家登录与设备发现。");
@@ -96,17 +107,32 @@ final class HomeScreen implements Screen {
             JSONObject device = devices.optJSONObject(i);
             if (device == null) continue;
             if (device.optBoolean("online")) online++;
-            String room = device.optString("room");
+            String room = device.optString("room_name", device.optString("room"));
             if (room.isEmpty()) room = "未分组";
             rooms.computeIfAbsent(room, key -> new ArrayList<>()).add(device);
         }
-        summary.setText(devices.length() + " 台设备 · " + online + " 台在线");
+        summary.setText("家庭设备");
+        LinearLayout totals = Ui.row(host);
+        totals.setPadding(0, Ui.dp(host, 8), 0, Ui.dp(host, 24));
+        totals.addView(stat(String.valueOf(devices.length()), "全部设备", Ui.TEXT), Ui.weight(1));
+        totals.addView(stat(String.valueOf(online), "在线", Ui.ACCENT), Ui.weight(1));
+        totals.addView(stat(String.valueOf(devices.length() - online), "离线", Ui.TEXT_3), Ui.weight(1));
+        content.addView(totals);
+        if (!selectedRoom.isEmpty() && !rooms.containsKey(selectedRoom)) selectedRoom = "";
+        HorizontalScrollView filters = new HorizontalScrollView(host);
+        filters.setHorizontalScrollBarEnabled(false);
+        LinearLayout choices = Ui.row(host);
+        addRoom(choices, "", "全部房间");
+        for (String room : rooms.keySet()) addRoom(choices, room, room);
+        filters.addView(choices);
+        content.addView(filters);
 
         int columns = Theme.columns(host);
         int gutter = Ui.dp(host, 12);
         int rowIndex = 0;
 
         for (Map.Entry<String, List<JSONObject>> entry : rooms.entrySet()) {
+            if (!selectedRoom.isEmpty() && !selectedRoom.equals(entry.getKey())) continue;
             LinearLayout header = Ui.row(host);
             header.setPadding(Ui.dp(host, 4), Ui.dp(host, 10), Ui.dp(host, 4), Ui.dp(host, 6));
             header.addView(Ui.section(host, entry.getKey()), new LinearLayout.LayoutParams(0,
@@ -138,6 +164,29 @@ final class HomeScreen implements Screen {
         }
     }
 
+    private View stat(String value, String label, int color) {
+        LinearLayout item = Ui.column(host);
+        TextView number = Ui.text(host, value, 30, color);
+        number.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        item.addView(number);
+        TextView caption = Ui.text(host, label, 13, Ui.TEXT_2);
+        caption.setPadding(0, Ui.dp(host, 8), 0, 0);
+        item.addView(caption);
+        return item;
+    }
+
+    private void addRoom(LinearLayout row, String key, String label) {
+        boolean selected = selectedRoom.equals(key);
+        TextView choice = Ui.textButton(host, label, selected ? Ui.ACCENT : Ui.TEXT_2);
+        choice.setSelected(selected);
+        choice.setBackground(Ui.round(selected ? Ui.ACCENT_SOFT : Ui.SURFACE_2, 12, host));
+        choice.setOnClickListener(view -> {selectedRoom = key; render(latestReply);});
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.rightMargin = Ui.dp(host, 8);
+        row.addView(choice, params);
+    }
+
     private View deviceTile(JSONObject device) {
         LinearLayout tile = Ui.tile(host);
 
@@ -154,15 +203,17 @@ final class HomeScreen implements Screen {
         JSONObject toggle = toggleControl(device);
         JSONObject state = device.optJSONObject("state");
         // 开关值可能是 true / 1 / "on" / "开启"，不能只认布尔
-        boolean on = state != null && Values.switchValue(state.opt("on"), false);
+        String powerProperty = toggle == null ? "on" : toggle.optString("property", "on");
+        boolean on = state != null && Values.switchValue(state.opt(powerProperty), false);
         top.addView(new View(host), new LinearLayout.LayoutParams(0, 1, 1f));
         if (toggle != null) {
             SwitchView power = new SwitchView(host);
             power.setChecked(on, false);
             power.setContentDescription(name + " 开关");
+            power.setEnabled(online && device.optBoolean("enabled", false)
+                    && toggle.optBoolean("enabled", true) && !device.optBoolean("busy"));
             power.setOnClickListener(view -> {
                 boolean target = !power.isChecked();
-                power.setChecked(target, true);
                 // 缺 off_action 时不能硬写成 turn_off —— 那会打到别的动作上
                 String action = toggle.optString("action", target ? "turn_on" : "turn_off");
                 if (!target) {
@@ -173,7 +224,17 @@ final class HomeScreen implements Screen {
                         ? toggle.opt("on_value")
                         : toggle.opt("off_value");
                 if (value == null || value == JSONObject.NULL) value = target;
-                control(device, name, action, value, power, !target);
+                final String pickedAction = action;
+                final Object pickedValue = value;
+                Runnable execute = () -> {
+                    power.setChecked(target, true);
+                    control(device, name, pickedAction, pickedValue, power, !target,
+                            toggle.optBoolean("requires_confirmation"));
+                };
+                if (toggle.optBoolean("requires_confirmation"))
+                    Ui.dialog(host).setTitle(name).setMessage(target ? "开启设备？" : "关闭设备？")
+                            .setNegativeButton("取消", null).setPositiveButton("确认", (dialog, which) -> execute.run()).show();
+                else execute.run();
             });
             top.addView(power, new LinearLayout.LayoutParams(Ui.dp(host, 48), Ui.dp(host, 48)));
             if (!deviceKey.isEmpty()) powerViews.put(deviceKey, power);
@@ -187,16 +248,21 @@ final class HomeScreen implements Screen {
         TextView title = Ui.text(host, name, 15.5f, Ui.TEXT);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setPadding(0, Ui.dp(host, 12), 0, 0);
-        title.setMaxLines(1);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(title);
 
-        int controlCount = Api.array(device, "controls").length();
         String detail = statusText(device, online);
-        if (online && controlCount > 1) detail += " · 可调 " + controlCount + " 项";
         TextView status = Ui.text(host, detail, 12, online ? Ui.TEXT_2 : Ui.TEXT_3);
         status.setPadding(0, Ui.dp(host, 4), 0, 0);
         status.setMaxLines(2);
         tile.addView(status);
+        LinearLayout footer = Ui.row(host);
+        footer.setPadding(0, Ui.dp(host, 18), 0, 0);
+        footer.addView(Ui.text(host, "设备详情", 12, Ui.TEXT_2), Ui.weight(1));
+        footer.addView(new GlyphView(host, GlyphView.CHEVRON, Ui.TEXT_3),
+                new LinearLayout.LayoutParams(Ui.dp(host, 16), Ui.dp(host, 16)));
+        tile.addView(footer);
         if (!deviceKey.isEmpty()) statusViews.put(deviceKey, status);
 
         Ui.pressable(tile);
@@ -219,10 +285,11 @@ final class HomeScreen implements Screen {
         Values.mergeState(device, payload.optJSONObject("state"));
         String key = device.optString("key");
         SwitchView power = powerViews.get(key);
+        JSONObject toggle = toggleControl(device);
         Boolean on = Values.switchValue(
                 device.optJSONObject("state") == null
                         ? null
-                        : device.optJSONObject("state").opt("on"));
+                        : device.optJSONObject("state").opt(toggle == null ? "on" : toggle.optString("property", "on")));
         if (power != null && on != null) power.setChecked(on, true);
         TextView status = statusViews.get(key);
         if (status != null) {
@@ -235,11 +302,14 @@ final class HomeScreen implements Screen {
     }
 
     private void control(JSONObject device, String name, String action, Object value,
-                         SwitchView power, boolean revertTo) {
+                         SwitchView power, boolean revertTo, boolean confirmed) {
         String key = device.optString("key");
+        power.setEnabled(false);
         new Thread(() -> {
-            Api.Reply reply = api.control(key, action, value, false);
+            Api.Reply reply = api.control(key, action, value, confirmed);
             host.runOnUiThread(() -> {
+                if (host.isFinishing() || host.isDestroyed()) return;
+                power.setEnabled(true);
                 if (reply.ok()) {
                     JSONObject payload = reply.json();
                     applyReadback(device, payload);
@@ -263,29 +333,27 @@ final class HomeScreen implements Screen {
      */
     private static JSONObject toggleControl(JSONObject device) {
         JSONArray controls = Api.array(device, "controls");
-        JSONObject fallback = null;
         for (int i = 0; i < controls.length(); i++) {
             JSONObject control = controls.optJSONObject(i);
             if (control == null || !"toggle".equals(control.optString("kind"))) continue;
             String property = control.optString("property");
             if ("on".equals(property) || "power".equals(property)) return control;
-            if (fallback == null) fallback = control;
         }
-        return fallback;
+        return null;
     }
 
     private static String statusText(JSONObject device, boolean online) {
         if (!online) return "离线";
         JSONObject state = device.optJSONObject("state");
         if (state == null) return "在线";
-        Boolean power = state == null ? null : Values.switchValue(state.opt("on"));
+        Boolean power = Values.switchValue(state.has("on") ? state.opt("on") : state.opt("power"));
         if (power != null) {
             List<String> parts = new ArrayList<>();
             parts.add(power ? "已开启" : "已关闭");
             if (state.has("brightness") && state.optInt("brightness") > 0) {
-                parts.add("亮度 " + Math.round(state.optInt("brightness") / 2.55) + "%");
+                parts.add("亮度 " + state.optInt("brightness") + "%");
             }
-            if (state.has("temperature")) parts.add(state.optInt("temperature") + "℃");
+            if (state.has("temperature")) parts.add(state.optString("temperature") + "℃");
             return String.join(" · ", parts);
         }
         return "在线";

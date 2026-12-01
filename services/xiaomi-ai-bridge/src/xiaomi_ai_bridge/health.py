@@ -20,7 +20,15 @@ from .logging_setup import scrub
 from .openrouter_policy import enforce_free_request
 from .panel_auth import COOKIE_NAME, SESSION_SECONDS, PanelAuth, safe_next
 from . import app_release
-from .model_gateway import error_payload, forward_request, prepare_request, relay_stream, retryable_status
+from .push import PushService
+from .model_gateway import (
+    error_payload,
+    forward_request,
+    has_images,
+    prepare_request,
+    relay_stream,
+    retryable_status,
+)
 from .model_registry import RegistryError
 from .protocols import ProtocolError
 from .state import RuntimeStatus
@@ -115,12 +123,18 @@ def gateway_candidates(
     provider: dict[str, Any],
     active_model: str,
     model_config: dict[str, Any],
+    require_multimodal: bool = False,
 ) -> list[tuple[dict[str, Any], str, dict[str, Any]]]:
     """主模型 + 备用链，去重后按尝试顺序返回。
 
     pin（``X-AI-Gateway-Provider``）只决定“先走哪个渠道”，不表示“只准走这个渠道”。
     内置助手为了同名模型消歧会固定带 pin，如果把它当成禁止兜底，
     音箱和面板就永远切不到备用模型。
+
+    ``require_multimodal``：请求里带图片时，把没开多模态的备用模型整个剔掉。
+    否则主渠道一失败就会落到纯文本模型上，被网关自己的多模态校验拦下，
+    报出「此模型未启用多模态输入」——而用户请求的明明是支持图片的模型，
+    这个错误会把「主渠道挂了」误导成「模型不支持图片」。
     """
 
     candidates: list[tuple[dict[str, Any], str, dict[str, Any]]] = [
@@ -135,9 +149,10 @@ def gateway_candidates(
         if key in seen:
             continue
         seen.add(key)
-        candidates.append(
-            (fallback, fallback_model, models.model_settings(fallback, fallback_model))
-        )
+        config = models.model_settings(fallback, fallback_model)
+        if require_multimodal and not config.get("multimodal", False):
+            continue
+        candidates.append((fallback, fallback_model, config))
     return candidates
 
 
@@ -153,6 +168,9 @@ async def start_health_server(
         PanelAuth(settings.state_dir, settings.panel_trusted_proxy_cidrs)
         if getattr(settings, "panel_auth_required", False) else None
     )
+    # 推送订阅与 VAPID 密钥都落在 STATE_DIR/push，不随镜像走。
+    # state_dir 用 getattr 兜底：测试里的 Settings 是简易替身，不一定带这个字段。
+    push_service = PushService(getattr(settings, "state_dir", None))
 
     def apply_security_headers(request: web.Request, response: web.StreamResponse) -> None:
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -161,6 +179,8 @@ async def start_health_server(
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self'; script-src 'self'; "
             "img-src 'self' data:; connect-src 'self'; "
+            # 主屏安装需要 manifest，离线与推送需要 worker
+            "manifest-src 'self'; worker-src 'self'; "
             "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
         if panel_auth and (request.path not in _GATEWAY_METHODS or response.status == 401):
@@ -183,7 +203,11 @@ async def start_health_server(
     ) -> web.StreamResponse:
         if panel_auth is None:
             return await handler(request)
-        if request.path in {"/login", "/login.js", "/app.css", "/speaker.png", "/healthz", "/api/auth/login", "/api/auth/session", "/api/hub/events", "/api/app/android", "/api/app/android/download"}:
+        if request.path in {"/login", "/login.js", "/app.css", "/speaker.png", "/healthz", "/manifest.json", "/sw.js", "/api/auth/login", "/api/auth/session", "/api/hub/events", "/api/app/android", "/api/app/android/download"}:
+            return await handler(request)
+        # 主屏图标也必须免登录：iOS 在「添加到主屏幕」时还处在登录页，
+        # 这里若回 401，装出来的图标就是一张白底截图。
+        if request.path.startswith("/icon-") and request.path.endswith(".png"):
             return await handler(request)
         if request.path in _GATEWAY_METHODS and (request.method == "OPTIONS" or panel_auth.direct_lan_gateway(request)):
             return await handler(request)
@@ -331,6 +355,83 @@ async def start_health_server(
 
     async def speaker_image(_: web.Request) -> web.StreamResponse:
         return web.FileResponse(WEB_DIR / "speaker.png")
+
+    async def web_manifest(_: web.Request) -> web.StreamResponse:
+        return web.FileResponse(
+            WEB_DIR / "manifest.json",
+            headers={
+                "Content-Type": "application/manifest+json",
+                "Cache-Control": "no-cache",
+            },
+        )
+
+    async def service_worker(_: web.Request) -> web.StreamResponse:
+        # 一律不缓存：service worker 自己就是缓存层，让它自己被缓存会卡住发版
+        return web.FileResponse(
+            WEB_DIR / "sw.js",
+            headers={
+                "Content-Type": "application/javascript; charset=utf-8",
+                "Cache-Control": "no-cache",
+            },
+        )
+
+    async def app_icon(request: web.Request) -> web.StreamResponse:
+        path = WEB_DIR / f"icon-{request.match_info['size']}.png"
+        if not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800"})
+
+    async def push_key(_: web.Request) -> web.Response:
+        """订阅前先取 VAPID 公钥，顺带告诉前端已有几台设备订阅。"""
+        if not push_service.available:
+            return web.json_response({"ok": False, "error": "服务端未安装推送依赖"}, status=503)
+        return web.json_response({
+            "ok": True,
+            "publicKey": push_service.public_key(),
+            "subscribers": push_service.count(),
+        })
+
+    async def push_subscribe(request: web.Request) -> web.Response:
+        try:
+            body = await request.json()
+        except (ValueError, TypeError):
+            return web.json_response({"ok": False, "error": "需要 JSON 请求体"}, status=415)
+        subscription = body.get("subscription") if isinstance(body, dict) else None
+        if not isinstance(subscription, dict):
+            return web.json_response({"ok": False, "error": "缺少订阅信息"}, status=400)
+        try:
+            count = push_service.subscribe(subscription, str(body.get("label") or ""))
+        except (ValueError, OSError) as exc:
+            return web.json_response({"ok": False, "error": scrub(exc)}, status=400)
+        return web.json_response({"ok": True, "subscribers": count})
+
+    async def push_unsubscribe(request: web.Request) -> web.Response:
+        try:
+            body = await request.json()
+        except (ValueError, TypeError):
+            return web.json_response({"ok": False, "error": "需要 JSON 请求体"}, status=415)
+        endpoint = str((body or {}).get("endpoint") or "")
+        removed = push_service.unsubscribe(endpoint) if endpoint else False
+        return web.json_response({"ok": True, "removed": removed,
+                                  "subscribers": push_service.count()})
+
+    async def push_status(_: web.Request) -> web.Response:
+        return web.json_response({
+            "ok": True,
+            "available": push_service.available,
+            "subscribers": push_service.count(),
+        })
+
+    async def push_test(_: web.Request) -> web.Response:
+        # pywebpush 是同步库，别把事件循环卡住
+        result = await asyncio.to_thread(
+            push_service.send,
+            "测试通知",
+            "能看到这条，说明推送已经通了。",
+            "/#preferences",
+            "hub-test",
+        )
+        return web.json_response({"ok": bool(result.get("ok")), **result})
 
     async def healthz(_: web.Request) -> web.Response:
         return web.json_response({"status": "ok"})
@@ -636,7 +737,9 @@ async def start_health_server(
             # 备用模型链：主模型拒绝或不可达时按顺序换下一个。
             # pin 只影响首选渠道，不影响是否兜底（见 gateway_candidates）。
             candidates = gateway_candidates(
-                bridge.models, provider, active_model, model_config
+                bridge.models, provider, active_model, model_config,
+                # 带图片的请求不能兜到纯文本模型上，否则报错会指向错误的模型
+                require_multimodal=has_images(body.get("messages", body.get("input"))),
             )
             context["fallback_count"] = len(candidates) - 1
             if body.get("stream") is True:
@@ -990,6 +1093,14 @@ async def start_health_server(
     app.router.add_get("/app.css", stylesheet)
     app.router.add_get("/app.js", javascript)
     app.router.add_get("/speaker.png", speaker_image)
+    app.router.add_get("/manifest.json", web_manifest)
+    app.router.add_get("/sw.js", service_worker)
+    app.router.add_get(r"/icon-{size:\d+}.png", app_icon)
+    app.router.add_get("/api/push/key", push_key)
+    app.router.add_post("/api/push/subscribe", push_subscribe)
+    app.router.add_post("/api/push/unsubscribe", push_unsubscribe)
+    app.router.add_get("/api/push/status", push_status)
+    app.router.add_post("/api/push/test", push_test)
     app.router.add_get("/healthz", healthz)
     app.router.add_get("/api/app/android", android_release)
     app.router.add_get("/api/app/android/download", android_apk)

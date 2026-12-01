@@ -26,6 +26,7 @@ final class HealthScreen implements Screen {
     private final ScrollView scroll;
     private final LinearLayout list;
     private final TextView subtitle;
+    private int generation;
 
     HealthScreen(MainActivity host, Api api) {
         this.host = host;
@@ -41,7 +42,7 @@ final class HealthScreen implements Screen {
         subtitle.setPadding(Ui.dp(host, 4), 0, 0, Ui.dp(host, 8));
         list.addView(subtitle);
 
-        scroll.addView(list);
+        scroll.addView(Ui.centered(host, list, 1080));
     }
 
     @Override
@@ -52,6 +53,7 @@ final class HealthScreen implements Screen {
     @Override
     public void refresh() {
         subtitle.setText("读取中…");
+        final int request = ++generation;
         new Thread(() -> {
             String today = day(0);
             Api.Reply summary = api.healthSummary(today);
@@ -59,12 +61,12 @@ final class HealthScreen implements Screen {
             boolean needsSleep = todayPayload == null || todayPayload.optJSONObject("sleep") == null;
             Api.Reply yesterday = needsSleep ? api.healthSummary(day(1)) : null;
             Api.Reply series = api.healthSeries("steps", day(6), today);
-            host.runOnUiThread(() -> render(summary, yesterday, series, today));
+            host.runOnUiThread(() -> {if (request == generation) render(summary, yesterday, series, today);});
         }).start();
     }
 
     private void render(Api.Reply summary, Api.Reply yesterday, Api.Reply series, String today) {
-        if (host.isFinishing()) return;
+        if (host.isFinishing() || host.isDestroyed()) return;
         list.removeAllViews();
         list.addView(subtitle);
 
@@ -89,7 +91,7 @@ final class HealthScreen implements Screen {
             if (sleep != null) sleepFrom = day(1);
         }
 
-        subtitle.setText(today);
+        subtitle.setText(today + " · 健康记录");
         subtitle.setTextColor(Ui.TEXT_3);
 
         if (activity == null && sleep == null && resting == null && workout == null) {
@@ -100,7 +102,25 @@ final class HealthScreen implements Screen {
             empty.addView(hint);
             list.addView(empty);
         } else {
-            list.addView(metricGrid(activity, sleep, resting, workout));
+            list.addView(Ui.section(host, "今日概况"));
+            LinearLayout activityRow = Ui.row(host);
+            activityRow.setPadding(0, Ui.dp(host, 8), 0, Ui.dp(host, 24));
+            LinearLayout count = Ui.column(host);
+            count.addView(Ui.text(host, "步数", 14, Ui.TEXT_2));
+            LinearLayout line = Ui.row(host);
+            line.setGravity(Gravity.BOTTOM);
+            TextView value = Ui.text(host, activity == null ? "暂无" : number(activity.opt("steps")), 42, Ui.TEXT);
+            value.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            line.addView(value);
+            TextView unit = Ui.text(host, " 步", 14, Ui.TEXT_2);
+            unit.setPadding(Ui.dp(host, 6), 0, 0, Ui.dp(host, 6));
+            line.addView(unit);
+            count.addView(Ui.space(host, 8)); count.addView(line);
+            activityRow.addView(count, Ui.weight(1));
+            GlyphView activityIcon = new GlyphView(host, GlyphView.HEALTH, Ui.ACCENT);
+            activityRow.addView(activityIcon, new LinearLayout.LayoutParams(Ui.dp(host, 48), Ui.dp(host, 48)));
+            list.addView(activityRow);
+            list.addView(metricGrid(activity, sleep, resting, workout, sleepFrom.equals(today) ? "睡眠" : "睡眠 · " + sleepFrom.substring(5)));
         }
 
         View chart = chartCard(series);
@@ -109,16 +129,18 @@ final class HealthScreen implements Screen {
         if (sleep != null) list.addView(sleepCard(sleep, sleepFrom));
     }
 
-    private View metricGrid(JSONObject activity, JSONObject sleep, JSONObject resting, JSONObject workout) {
-        int columns = Theme.wide(host) ? 4 : 2;
+    private View metricGrid(JSONObject activity, JSONObject sleep, JSONObject resting, JSONObject workout, String sleepLabel) {
+        int columns = host.getResources().getConfiguration().fontScale >= 1.3f ? 1
+                : Theme.contentAreaDp(host) >= 760 ? 4 : 2;
         int gutter = Ui.dp(host, 12);
         LinearLayout grid = Ui.column(host);
 
         List<View> tiles = new ArrayList<>();
-        tiles.add(metric("步数", activity == null ? "—" : number(activity.opt("steps")), "步", Ui.ACCENT));
-        tiles.add(metric("卡路里", activity == null ? "—" : number(activity.opt("calories")), "千卡", Ui.ACCENT));
-        tiles.add(metric("睡眠", sleep == null ? "—" : duration(sleep.optInt("total_min")), "", Ui.BLUE));
-        tiles.add(metric("静息心率", resting == null ? "—" : number(resting.opt("bpm")), "bpm", Ui.DANGER));
+        tiles.add(metric(sleepLabel, sleep == null || !sleep.has("total_min") ? "暂无"
+                : (sleep.optInt("total_min") / 60) + "时" + (sleep.optInt("total_min") % 60) + "分", "", Ui.BLUE));
+        tiles.add(metric("静息心率", resting == null ? "暂无" : number(resting.opt("bpm")), "bpm", Ui.DANGER));
+        tiles.add(metric("运动记录", workout == null ? "暂无" : number(workout.opt("count")), "次", Ui.ACCENT));
+        tiles.add(metric("活动时间", activity == null ? "暂无" : number(activity.opt("active_min")), "分钟", Ui.ACCENT));
 
         for (int start = 0; start < tiles.size(); start += columns) {
             LinearLayout row = Ui.row(host);
@@ -159,7 +181,7 @@ final class HealthScreen implements Screen {
         LinearLayout line = Ui.row(host);
         line.setGravity(Gravity.BOTTOM);
         line.setPadding(0, Ui.dp(host, 8), 0, 0);
-        TextView number = Ui.text(host, value, 26, Ui.TEXT);
+        TextView number = Ui.text(host, value, 23, Ui.TEXT);
         number.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
                 android.graphics.Typeface.NORMAL));
         line.addView(number);
@@ -169,12 +191,7 @@ final class HealthScreen implements Screen {
         }
         tile.addView(line);
 
-        View bar = new View(host);
-        bar.setBackground(Ui.round(color, 2, host));
-        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
-                Ui.dp(host, 24), Ui.dp(host, 3));
-        barParams.topMargin = Ui.dp(host, 10);
-        tile.addView(bar, barParams);
+        tile.setPadding(Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16));
         return tile;
     }
 
@@ -199,8 +216,10 @@ final class HealthScreen implements Screen {
             JSONArray points = Api.array(payload, "points");
             for (int i = 0; i < points.length(); i++) {
                 JSONObject point = points.optJSONObject(i);
-                if (point == null) continue;
-                values.add((float) point.optDouble("y", 0));
+                if (point == null || point.isNull("y")) continue;
+                double value = point.optDouble("y", Double.NaN);
+                if (Double.isNaN(value) || Double.isInfinite(value) || value < 0) continue;
+                values.add((float) value);
                 String date = point.optString("x");
                 labels.add(date.length() >= 10 ? date.substring(5) : date);
             }
@@ -226,11 +245,11 @@ final class HealthScreen implements Screen {
         card.addView(head);
 
         String[][] rows = {
-                {"总睡眠", duration(sleep.optInt("total_min"))},
-                {"深睡", duration(sleep.optInt("deep_min"))},
-                {"浅睡", duration(sleep.optInt("light_min"))},
-                {"REM", duration(sleep.optInt("rem_min"))},
-                {"清醒", duration(sleep.optInt("awake_min"))},
+                {"总睡眠", sleep.isNull("total_min") ? "暂无" : duration(sleep.optInt("total_min"))},
+                {"深睡", sleep.has("deep_min") ? duration(sleep.optInt("deep_min")) : "暂无"},
+                {"浅睡", sleep.has("light_min") ? duration(sleep.optInt("light_min")) : "暂无"},
+                {"REM", sleep.has("rem_min") ? duration(sleep.optInt("rem_min")) : "暂无"},
+                {"清醒", sleep.has("awake_min") ? duration(sleep.optInt("awake_min")) : "暂无"},
                 {"睡眠得分", sleep.has("score") ? String.valueOf(sleep.optInt("score")) : "—"},
         };
         for (int index = 0; index < rows.length; index++) {
@@ -250,7 +269,9 @@ final class HealthScreen implements Screen {
     private static String day(int offsetDays) {
         Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Shanghai"));
         calendar.add(Calendar.DAY_OF_YEAR, -offsetDays);
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(calendar.getTimeInMillis()));
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
+        return format.format(new Date(calendar.getTimeInMillis()));
     }
 
     private static String number(Object value) {
@@ -270,7 +291,8 @@ final class HealthScreen implements Screen {
     }
 
     private static String duration(int minutes) {
-        if (minutes <= 0) return "—";
+        if (minutes < 0) return "暂无";
+        if (minutes == 0) return "0 分钟";
         int hours = minutes / 60;
         int rest = minutes % 60;
         if (hours == 0) return rest + " 分钟";

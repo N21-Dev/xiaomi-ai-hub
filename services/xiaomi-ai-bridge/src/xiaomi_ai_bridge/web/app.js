@@ -5703,3 +5703,177 @@ startHubStream();
 setInterval(() => {
   if (!document.hidden) refreshAll(true);
 }, 3500);
+
+/* 注册 service worker。
+ *
+ * 只有 HTTPS（或 localhost）才有这个能力：局域网 http:// 下 iOS Safari 直接不提供
+ * navigator.serviceWorker，所以这里要判断，不能报错也不能阻塞页面。
+ * 装不上只是少了离线壳与推送，不影响任何功能。
+ */
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+      /* 静默失败：离线壳与推送是增强项 */
+    });
+  });
+}
+
+/* 独立窗口（添加到主屏）里没有地址栏，得能看出这是哪个环境。
+ * 只在 standalone 下给 body 打标记，CSS 据此微调安全区与圆角。 */
+if (window.matchMedia("(display-mode: standalone)").matches
+    || window.navigator.standalone === true) {
+  document.documentElement.classList.add("standalone");
+}
+
+/* ---------------------------------------------------------------- 手机通知 */
+/* iOS 16.4+ 支持 Web Push，但只在「HTTPS + 已添加到主屏幕」时成立。
+   所以这段代码第一件事不是订阅，而是判断当前环境能不能订阅；
+   不能的话说清楚原因，而不是给一个点了没反应的按钮。 */
+(function initPushPanel() {
+  const panel = document.getElementById("push-panel");
+  if (!panel) return;
+
+  const stateEl = document.getElementById("push-state");
+  const enableBtn = document.getElementById("push-enable");
+  const disableBtn = document.getElementById("push-disable");
+  const testBtn = document.getElementById("push-test");
+
+  const standalone = window.matchMedia("(display-mode: standalone)").matches
+    || window.navigator.standalone === true;
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const supported = window.isSecureContext
+    && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+  function setState(text, tone) {
+    stateEl.textContent = text;
+    stateEl.dataset.tone = tone || "";
+  }
+
+  function show() {
+    const wanted = new Set(Array.from(arguments));
+    for (const button of [enableBtn, disableBtn, testBtn]) {
+      button.hidden = !wanted.has(button);
+    }
+  }
+
+  /* 把不能用的原因说具体。iOS 上最常见的两种失败：
+     局域网 http 打开、或者还在 Safari 标签页里没装到主屏。 */
+  function unavailableReason() {
+    if (!window.isSecureContext) {
+      return "需要 HTTPS 才能收通知。当前是局域网 http 地址，请改用 https:// 的域名打开。";
+    }
+    if (isIos && !standalone) {
+      return "先在 Safari 里点「分享 → 添加到主屏幕」，再从主屏那个图标打开本页。";
+    }
+    if (!("serviceWorker" in navigator)) {
+      return "这个浏览器不支持 service worker，收不到通知。";
+    }
+    return "这个浏览器不支持通知。";
+  }
+
+  function toUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const output = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+    return output;
+  }
+
+  async function refresh() {
+    if (!supported) {
+      setState(unavailableReason(), "warn");
+      show();
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const existing = await registration.pushManager.getSubscription();
+      if (existing) {
+        setState("已开启，通知会出现在锁屏和通知中心。", "ok");
+        show(testBtn, disableBtn);
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setState("通知权限被拒绝了。到「设置 → 通知」里重新允许，再回来点开启。", "warn");
+        show();
+        return;
+      }
+      setState("还没开启。开启后，设备离线与任务完成会推到这里。", "");
+      show(enableBtn);
+    } catch (error) {
+      setState(`读取订阅状态失败：${error.message}`, "warn");
+      show();
+    }
+  }
+
+  enableBtn.addEventListener("click", async () => {
+    enableBtn.disabled = true;
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setState("没有拿到通知权限。iOS 只允许在点击后请求，请再点一次「开启通知」。", "warn");
+        return;
+      }
+      const key = await request("/api/push/key");
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: toUint8Array(key.publicKey),
+      });
+      await request("/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({
+          subscription: subscription.toJSON(),
+          label: standalone ? "主屏 App" : "浏览器",
+        }),
+      });
+      setState("已开启，通知会出现在锁屏和通知中心。", "ok");
+    } catch (error) {
+      setState(`开启失败：${error.message}`, "warn");
+    } finally {
+      enableBtn.disabled = false;
+      refresh();
+    }
+  });
+
+  testBtn.addEventListener("click", async () => {
+    testBtn.disabled = true;
+    try {
+      const result = await request("/api/push/test", { method: "POST", body: "{}", timeoutMs: 25000 });
+      if (result.sent > 0) {
+        setState(`已发送到 ${result.sent} 台设备。`, "ok");
+      } else {
+        setState(result.error || "没有发送成功，可能订阅已失效。", "warn");
+      }
+    } catch (error) {
+      setState(`发送失败：${error.message}`, "warn");
+    } finally {
+      testBtn.disabled = false;
+    }
+  });
+
+  disableBtn.addEventListener("click", async () => {
+    disableBtn.disabled = true;
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        await request("/api/push/unsubscribe", {
+          method: "POST",
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        });
+        await subscription.unsubscribe();
+      }
+      setState("已关闭通知。", "");
+    } catch (error) {
+      setState(`关闭失败：${error.message}`, "warn");
+    } finally {
+      disableBtn.disabled = false;
+      refresh();
+    }
+  });
+
+  refresh();
+})();

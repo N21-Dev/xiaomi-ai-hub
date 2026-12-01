@@ -19,7 +19,7 @@
   /* 文字 */
   --text: #e7eaf0;
   --dim: #a3abba;
-  --muted: #6e7789;
+  --muted: #7f8a9e; /* 4.62:1 on --ink-2，满足 WCAG AA 正文对比度 */
 
   /* 语义色（只用于状态） */
   --signal: #4fc3f7;
